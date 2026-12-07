@@ -183,6 +183,27 @@ keeps the report.
 Account profiles relocate `GROK_HOME`. Grok copies its own binary into a new
 home on first run, about 200 MB per profile.
 
+## Limits
+
+`Plugin.Limits` reads the plan and the usage of an account without a turn, from
+the home of its login: `GROK_HOME`, or `~/.grok` when unset.
+
+- The token is the `key` of the first entry of `auth.json` whose key is not
+  empty, entries taken in key order. A missing, unreadable or expired
+  `expires_at` means no limit is readable: `ErrLimitsUnavailable`.
+- The plan is `settings.subscription_tier_display` of `settings_cache.json`,
+  the name Grok shows (`SuperGrok Lite`). A missing file or field gives no plan.
+- The usage is one `GET` to `cli-chat-proxy.grok.com/v1/billing?format=credits`,
+  sent with the headers of the CLI, its version read from `version.json`. A
+  `USAGE_PERIOD_TYPE_WEEKLY` or `USAGE_PERIOD_TYPE_MONTHLY` period is a `weekly`
+  or `monthly` limit that resets at the period end; any other period is no
+  limit. `creditUsagePercent` is clamped to 0 to 100 and reads as 0 when absent.
+
+A plan without a quota is a report with the plan and no limit. A 401 or 403 is
+`ErrLimitsUnavailable`, and any other status is an ordinary error. The token is
+never written, refreshed or logged, and redirects are not followed, so the bearer
+token never leaves the endpoint.
+
 ## Model catalog
 
 `Models` (`models.go`) is the catalogue of the Grok Build models: Grok 4.7,
@@ -201,7 +222,6 @@ nothing for an account that is not signed in.
 
 - Compaction: Grok compacts on its own when a session nears its window, and
   documents no compaction a headless caller can drive.
-- `Plugin.Limits`: `grok usage` needs Grok's background service.
 - Subagents: a `spawn_subagent` call shows as a tool call, with no `subagent`
   event, because the stream says nothing when the child agent ends.
 
