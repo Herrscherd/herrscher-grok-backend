@@ -63,7 +63,7 @@ func runLimits(t *testing.T, files map[string]string, status int, body string) l
 	}}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	outcome.report, outcome.err = limitsFrom(ctx, access, server.Client(), server.URL, testNow())
+	outcome.report, outcome.err = limitsFrom(ctx, access, newLimitsClient(), server.URL, testNow())
 	return outcome
 }
 
@@ -185,6 +185,26 @@ func TestLimitsFailsOrdinarilyOnServerErrors(t *testing.T) {
 	}
 	if strings.Contains(outcome.err.Error(), testLoginKey) {
 		t.Fatalf("error %q leaks the login key", outcome.err)
+	}
+}
+
+func TestLimitsHidesAMalformedLogin(t *testing.T) {
+	outcome := runLimits(t, map[string]string{loginFile: `{"default":{"key":"` + testLoginKey + `"`}, http.StatusOK, weeklyBilling)
+	if !errors.Is(outcome.err, errMalformedLogin) {
+		t.Fatalf("error = %v, want errMalformedLogin", outcome.err)
+	}
+	if strings.Contains(outcome.err.Error(), testLoginKey) {
+		t.Fatalf("error %q leaks the login key", outcome.err)
+	}
+}
+
+func TestLimitsDoesNotFollowRedirects(t *testing.T) {
+	outcome := runLimits(t, map[string]string{loginFile: validLogin}, http.StatusFound, "")
+	if !errors.Is(outcome.err, errBillingStatus) {
+		t.Fatalf("error = %v, want errBillingStatus for a redirect", outcome.err)
+	}
+	if outcome.request != 1 {
+		t.Fatalf("requests = %d, want the redirect left unfollowed", outcome.request)
 	}
 }
 

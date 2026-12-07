@@ -35,7 +35,10 @@ const (
 	fullPercent         = 100
 )
 
-var errBillingStatus = errors.New("grok billing refused the request")
+var (
+	errBillingStatus  = errors.New("grok billing refused the request")
+	errMalformedLogin = errors.New("grok auth.json is malformed")
+)
 
 type loginEntry struct {
 	Key       string `json:"key"`
@@ -140,8 +143,8 @@ func readLoginKey(home string, now time.Time) (string, error) {
 		return "", err
 	}
 	var entries map[string]loginEntry
-	if decodeErr := json.Unmarshal(data, &entries); decodeErr != nil {
-		return "", fmt.Errorf("decode grok %s: %w", loginFile, decodeErr)
+	if json.Unmarshal(data, &entries) != nil {
+		return "", errMalformedLogin
 	}
 	entry, ok := firstKeyedLogin(entries)
 	if !ok {
