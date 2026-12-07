@@ -192,7 +192,7 @@ func TestLimitsRefusedCredentialsAreTold(t *testing.T) {
 }
 
 func TestLimitsSendsTheFirstUsableLogin(t *testing.T) {
-	login := `{"a":{"key":"k-expired","expires_at":"2026-12-06T00:00:00Z"},"b":{"key":"k-valid","expires_at":"2027-01-01T00:00:00Z"}}`
+	login := `{"a":{"key":"k-expired","expires_at":"2026-12-06T00:00:00Z"},"b":{"key":"k-valid","expires_at":"2027-01-01T00:00:00Z"},"c":{"key":"k-later","expires_at":"2027-01-01T00:00:00Z"}}`
 	outcome := runLimits(t, map[string]string{loginFile: login}, http.StatusOK, weeklyBilling)
 	if outcome.err != nil {
 		t.Fatal(outcome.err)
@@ -242,8 +242,8 @@ func TestLimitsFailsOrdinarilyOnServerErrors(t *testing.T) {
 
 func TestLimitsHidesAMalformedLogin(t *testing.T) {
 	outcome := runLimits(t, map[string]string{loginFile: `{"default":{"key":"` + testLoginKey + `"`}, http.StatusOK, weeklyBilling)
-	if !errors.Is(outcome.err, errMalformedLogin) {
-		t.Fatalf("error = %v, want errMalformedLogin", outcome.err)
+	if !errors.Is(outcome.err, errMalformedLogin) || !errors.Is(outcome.err, contracts.ErrLimitsUnavailable) {
+		t.Fatalf("error = %v, want errMalformedLogin within ErrLimitsUnavailable", outcome.err)
 	}
 	if strings.Contains(outcome.err.Error(), testLoginKey) {
 		t.Fatalf("error %q leaks the login key", outcome.err)

@@ -134,11 +134,11 @@ func readLoginKey(home string, now time.Time) (string, error) {
 		return "", contracts.ErrLimitsUnavailable
 	}
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, err)
 	}
 	var entries map[string]loginEntry
 	if json.Unmarshal(data, &entries) != nil {
-		return "", errMalformedLogin
+		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errMalformedLogin)
 	}
 	key, ok := firstUsableLogin(entries, now)
 	if !ok {

@@ -205,12 +205,13 @@ the home of its login: `GROK_HOME`, or `~/.grok` when unset.
 A plan without a quota is a report with the plan and no limit.
 
 `ErrLimitsUnavailable` means no limit is readable. It is returned when
-`auth.json` is missing, when no entry has a usable key, when billing answers 401
-or 403, and when the report has neither a plan nor a limit. A 401 also matches
-`ErrLimitsUnauthorized`, so a refused credential can be told from a missing one;
-a 403 matches `ErrLimitsUnavailable` alone. Any other status is an ordinary
-error. The token is never written, refreshed or logged, and redirects are not
-followed, so the bearer token never leaves the endpoint.
+`auth.json` is missing, unreadable or malformed, when no entry has a usable key,
+when billing answers 401 or 403, and when the report has neither a plan nor a
+limit. A 401 also matches `ErrLimitsUnauthorized`, so a refused credential can
+be told from a missing one; a 403 matches `ErrLimitsUnavailable` alone. Any
+other status is an ordinary error. The token is never written, refreshed or
+logged, and redirects are not followed, so the bearer token never leaves the
+endpoint.
 
 ## Model catalog
 
