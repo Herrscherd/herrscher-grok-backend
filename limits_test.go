@@ -26,6 +26,7 @@ const (
 	overBilling      = `{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-12-02T10:07:42+00:00","end":"2026-12-09T10:07:42+00:00"},"creditUsagePercent":140}}`
 	negativeBilling  = `{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-12-02T10:07:42+00:00","end":"2026-12-09T10:07:42+00:00"},"creditUsagePercent":-3}}`
 	emptyBilling     = `{"config":{}}`
+	reversedBilling  = `{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-12-09T10:07:42+00:00","end":"2026-12-02T10:07:42+00:00"},"creditUsagePercent":5}}`
 )
 
 func testNow() time.Time {
@@ -128,6 +129,12 @@ func TestLimitsReadsThePlanAndTheWindow(t *testing.T) {
 			body:       negativeBilling,
 			wantLimits: []contracts.Limit{{Window: contracts.LimitWeekly, UsedPercent: 0, ResetsAt: wholeWeekEnd, Span: weekSpan}},
 		},
+		{
+			name:       "end before start has no span",
+			files:      map[string]string{loginFile: validLogin},
+			body:       reversedBilling,
+			wantLimits: []contracts.Limit{{Window: contracts.LimitWeekly, UsedPercent: 5, ResetsAt: time.Date(2026, 12, 2, 10, 7, 42, 0, time.UTC), Span: 0}},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -157,7 +164,6 @@ func TestLimitsUnavailableWhenNeitherPlanNorLimit(t *testing.T) {
 		{name: "expired login", files: map[string]string{loginFile: `{"default":{"key":"k","expires_at":"2026-12-06T00:00:00Z"}}`}, status: http.StatusOK, body: weeklyBilling},
 		{name: "expiry missing", files: map[string]string{loginFile: `{"default":{"key":"k"}}`}, status: http.StatusOK, body: weeklyBilling},
 		{name: "expiry unreadable", files: map[string]string{loginFile: `{"default":{"key":"k","expires_at":"tomorrow"}}`}, status: http.StatusOK, body: weeklyBilling},
-		{name: "refused as unauthorized", files: map[string]string{loginFile: validLogin}, status: http.StatusUnauthorized, body: ""},
 		{name: "refused as forbidden", files: map[string]string{loginFile: validLogin}, status: http.StatusForbidden, body: ""},
 		{name: "no plan and no window", files: map[string]string{loginFile: validLogin}, status: http.StatusOK, body: emptyBilling},
 	}
@@ -168,6 +174,52 @@ func TestLimitsUnavailableWhenNeitherPlanNorLimit(t *testing.T) {
 				t.Fatalf("error = %v, want ErrLimitsUnavailable", outcome.err)
 			}
 		})
+	}
+}
+
+func TestLimitsRefusedCredentialsAreTold(t *testing.T) {
+	unauthorized := runLimits(t, map[string]string{loginFile: validLogin}, http.StatusUnauthorized, "")
+	if !errors.Is(unauthorized.err, contracts.ErrLimitsUnavailable) || !errors.Is(unauthorized.err, contracts.ErrLimitsUnauthorized) {
+		t.Fatalf("401 error = %v, want ErrLimitsUnavailable and ErrLimitsUnauthorized", unauthorized.err)
+	}
+	forbidden := runLimits(t, map[string]string{loginFile: validLogin}, http.StatusForbidden, "")
+	if !errors.Is(forbidden.err, contracts.ErrLimitsUnavailable) {
+		t.Fatalf("403 error = %v, want ErrLimitsUnavailable", forbidden.err)
+	}
+	if errors.Is(forbidden.err, contracts.ErrLimitsUnauthorized) {
+		t.Fatalf("403 error = %v, must not match ErrLimitsUnauthorized", forbidden.err)
+	}
+}
+
+func TestLimitsSendsTheFirstUsableLogin(t *testing.T) {
+	login := `{"a":{"key":"k-expired","expires_at":"2026-12-06T00:00:00Z"},"b":{"key":"k-valid","expires_at":"2027-01-01T00:00:00Z"}}`
+	outcome := runLimits(t, map[string]string{loginFile: login}, http.StatusOK, weeklyBilling)
+	if outcome.err != nil {
+		t.Fatal(outcome.err)
+	}
+	if got := outcome.header.Get("Authorization"); got != "Bearer k-valid" {
+		t.Fatalf("Authorization = %q, want the entry still valid", got)
+	}
+}
+
+func TestLimitsSurvivesTruncatedSidecarFiles(t *testing.T) {
+	outcome := runLimits(t, map[string]string{loginFile: validLogin, settingsCacheFile: `{"payload":"{\"settings\"`}, http.StatusOK, weeklyBilling)
+	if outcome.err != nil {
+		t.Fatalf("limits error = %v, want the window without the plan", outcome.err)
+	}
+	if outcome.report.Plan != "" {
+		t.Fatalf("plan = %q, want none from a truncated settings cache", outcome.report.Plan)
+	}
+	if len(outcome.report.Limits) != 1 {
+		t.Fatalf("limits = %+v, want the weekly window", outcome.report.Limits)
+	}
+
+	outcome = runLimits(t, map[string]string{loginFile: validLogin, versionFile: `{"version":"1.0`}, http.StatusOK, weeklyBilling)
+	if outcome.err != nil {
+		t.Fatal(outcome.err)
+	}
+	if got := outcome.header.Get("X-Grok-Client-Version"); got != fallbackVersion {
+		t.Fatalf("X-Grok-Client-Version = %q, want the fallback for a truncated version file", got)
 	}
 }
 
