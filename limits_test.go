@@ -70,7 +70,11 @@ func runLimits(t *testing.T, files map[string]string, status int, body string) l
 
 func writeHomeFile(t *testing.T, home, name, content string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(home, name), []byte(content), 0o600); err != nil {
+	path := filepath.Join(home, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -237,6 +241,19 @@ func TestLimitsFailsOrdinarilyOnServerErrors(t *testing.T) {
 	}
 	if strings.Contains(outcome.err.Error(), testLoginKey) {
 		t.Fatalf("error %q leaks the login key", outcome.err)
+	}
+}
+
+func TestLimitsUnreadableLoginIsUnavailable(t *testing.T) {
+	outcome := runLimits(t, map[string]string{loginFile + "/entry": testLoginKey}, http.StatusOK, weeklyBilling)
+	if !errors.Is(outcome.err, contracts.ErrLimitsUnavailable) {
+		t.Fatalf("error = %v, want ErrLimitsUnavailable for an unreadable auth.json", outcome.err)
+	}
+	if strings.Contains(outcome.err.Error(), testLoginKey) {
+		t.Fatalf("error %q leaks the login key", outcome.err)
+	}
+	if outcome.request != 0 {
+		t.Fatalf("billing was called %d times without a login", outcome.request)
 	}
 }
 
