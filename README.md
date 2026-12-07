@@ -188,21 +188,30 @@ home on first run, about 200 MB per profile.
 `Plugin.Limits` reads the plan and the usage of an account without a turn, from
 the home of its login: `GROK_HOME`, or `~/.grok` when unset.
 
-- The token is the `key` of the first entry of `auth.json` whose key is not
-  empty, entries taken in key order. A missing, unreadable or expired
-  `expires_at` means no limit is readable: `ErrLimitsUnavailable`.
+- The token is the `key` of the first entry of `auth.json`, entries taken in key
+  order, whose key is not empty and whose `expires_at` is still ahead. An entry
+  whose `expires_at` has passed, or does not parse, is skipped.
 - The plan is `settings.subscription_tier_display` of `settings_cache.json`,
-  the name Grok shows (`SuperGrok Lite`). A missing file or field gives no plan.
+  the name Grok shows (`SuperGrok Lite`). A missing, unreadable or truncated
+  file, or a missing field, gives no plan.
 - The usage is one `GET` to `cli-chat-proxy.grok.com/v1/billing?format=credits`,
   sent with the headers of the CLI, its version read from `version.json`. A
+  missing, unreadable or truncated `version.json` gives the fallback `0.0.0`. A
   `USAGE_PERIOD_TYPE_WEEKLY` or `USAGE_PERIOD_TYPE_MONTHLY` period is a `weekly`
-  or `monthly` limit that resets at the period end; any other period is no
-  limit. `creditUsagePercent` is clamped to 0 to 100 and reads as 0 when absent.
+  or `monthly` limit that resets at the period end, and its span is 0 when the
+  end precedes the start; any other period is no limit. `creditUsagePercent` is
+  clamped to 0 to 100 and reads as 0 when absent.
 
-A plan without a quota is a report with the plan and no limit. A 401 or 403 is
-`ErrLimitsUnavailable`, and any other status is an ordinary error. The token is
-never written, refreshed or logged, and redirects are not followed, so the bearer
-token never leaves the endpoint.
+A plan without a quota is a report with the plan and no limit.
+
+`ErrLimitsUnavailable` means no limit is readable. It is returned when
+`auth.json` is missing, unreadable or malformed, when no entry has a usable key,
+when billing answers 401 or 403, and when the report has neither a plan nor a
+limit. A 401 also matches `ErrLimitsUnauthorized`, so a refused credential can
+be told from a missing one; a 403 matches `ErrLimitsUnavailable` alone. Any
+other status is an ordinary error. The token is never written, refreshed or
+logged, and redirects are not followed, so the bearer token never leaves the
+endpoint.
 
 ## Model catalog
 

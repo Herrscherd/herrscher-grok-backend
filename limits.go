@@ -89,14 +89,8 @@ func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.
 	if err != nil {
 		return contracts.LimitReport{}, err
 	}
-	plan, err := readPlan(home)
-	if err != nil {
-		return contracts.LimitReport{}, err
-	}
-	version, err := readVersion(home)
-	if err != nil {
-		return contracts.LimitReport{}, err
-	}
+	plan := readPlan(home)
+	version := readVersion(home)
 	billing, err := fetchBilling(ctx, client, baseURL, key, version)
 	if err != nil {
 		return contracts.LimitReport{}, err
@@ -129,7 +123,7 @@ func grokHome(getenv func(string) string) string {
 func readHomeFile(home, name string) ([]byte, error) {
 	data, err := fs.ReadFile(os.DirFS(home), name)
 	if err != nil {
-		return nil, fmt.Errorf("read grok %s: %w", name, err)
+		return nil, fmt.Errorf("read grok home: %w", err)
 	}
 	return data, nil
 }
@@ -140,73 +134,60 @@ func readLoginKey(home string, now time.Time) (string, error) {
 		return "", contracts.ErrLimitsUnavailable
 	}
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, err)
 	}
 	var entries map[string]loginEntry
 	if json.Unmarshal(data, &entries) != nil {
-		return "", errMalformedLogin
+		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errMalformedLogin)
 	}
-	entry, ok := firstKeyedLogin(entries)
+	key, ok := firstUsableLogin(entries, now)
 	if !ok {
 		return "", contracts.ErrLimitsUnavailable
 	}
-	expiresAt, err := time.Parse(time.RFC3339, entry.ExpiresAt)
-	if err != nil {
-		return "", fmt.Errorf("%w: expires_at: %w", contracts.ErrLimitsUnavailable, err)
-	}
-	if !now.Before(expiresAt) {
-		return "", fmt.Errorf("%w: login expired at %s", contracts.ErrLimitsUnavailable, expiresAt.Format(time.RFC3339))
-	}
-	return entry.Key, nil
+	return key, nil
 }
 
-func firstKeyedLogin(entries map[string]loginEntry) (loginEntry, bool) {
+func firstUsableLogin(entries map[string]loginEntry, now time.Time) (string, bool) {
 	for _, name := range slices.Sorted(maps.Keys(entries)) {
-		if entries[name].Key != "" {
-			return entries[name], true
+		entry := entries[name]
+		if entry.Key == "" {
+			continue
 		}
+		expiresAt, err := time.Parse(time.RFC3339, entry.ExpiresAt)
+		if err != nil || !now.Before(expiresAt) {
+			continue
+		}
+		return entry.Key, true
 	}
-	return loginEntry{}, false
+	return "", false
 }
 
-func readPlan(home string) (string, error) {
+func readPlan(home string) string {
 	data, err := readHomeFile(home, settingsCacheFile)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	}
 	if err != nil {
-		return "", err
+		return ""
 	}
 	var cache settingsCache
-	if decodeErr := json.Unmarshal(data, &cache); decodeErr != nil {
-		return "", fmt.Errorf("decode grok %s: %w", settingsCacheFile, decodeErr)
-	}
-	if cache.Payload == "" {
-		return "", nil
+	if json.Unmarshal(data, &cache) != nil || cache.Payload == "" {
+		return ""
 	}
 	var payload settingsPayload
-	if decodeErr := json.Unmarshal([]byte(cache.Payload), &payload); decodeErr != nil {
-		return "", fmt.Errorf("decode grok %s payload: %w", settingsCacheFile, decodeErr)
+	if json.Unmarshal([]byte(cache.Payload), &payload) != nil {
+		return ""
 	}
-	return strings.TrimSpace(payload.Settings.SubscriptionTierDisplay), nil
+	return strings.TrimSpace(payload.Settings.SubscriptionTierDisplay)
 }
 
-func readVersion(home string) (string, error) {
+func readVersion(home string) string {
 	data, err := readHomeFile(home, versionFile)
-	if errors.Is(err, fs.ErrNotExist) {
-		return fallbackVersion, nil
-	}
 	if err != nil {
-		return "", err
+		return fallbackVersion
 	}
 	var document versionDocument
-	if decodeErr := json.Unmarshal(data, &document); decodeErr != nil {
-		return "", fmt.Errorf("decode grok %s: %w", versionFile, decodeErr)
+	if json.Unmarshal(data, &document) != nil || document.Version == "" {
+		return fallbackVersion
 	}
-	if document.Version == "" {
-		return fallbackVersion, nil
-	}
-	return document.Version, nil
+	return document.Version
 }
 
 func fetchBilling(ctx context.Context, client *http.Client, baseURL, key, version string) (billingResponse, error) {
@@ -231,7 +212,9 @@ func fetchBilling(ctx context.Context, client *http.Client, baseURL, key, versio
 
 func decodeBilling(response *http.Response) (billingResponse, error) {
 	switch {
-	case response.StatusCode == http.StatusUnauthorized, response.StatusCode == http.StatusForbidden:
+	case response.StatusCode == http.StatusUnauthorized:
+		return billingResponse{}, fmt.Errorf("%w: %w: %s", contracts.ErrLimitsUnavailable, contracts.ErrLimitsUnauthorized, response.Status)
+	case response.StatusCode == http.StatusForbidden:
 		return billingResponse{}, fmt.Errorf("%w: %s", contracts.ErrLimitsUnavailable, response.Status)
 	case response.StatusCode < http.StatusOK, response.StatusCode >= http.StatusMultipleChoices:
 		return billingResponse{}, fmt.Errorf("%w: %s", errBillingStatus, response.Status)
@@ -268,7 +251,7 @@ func billingLimits(billing billingResponse) ([]contracts.Limit, error) {
 		Window:      window,
 		UsedPercent: min(max(used, 0), fullPercent),
 		ResetsAt:    end,
-		Span:        end.Sub(start),
+		Span:        max(end.Sub(start), 0),
 	}}, nil
 }
 
