@@ -110,14 +110,14 @@ func grokHome(getenv func(string) string) string {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	if home := getenv(contracts.EnvGrokHome); home != "" {
+	if home := getenv(envGrokHome); home != "" {
 		return home
 	}
 	userHome, err := os.UserHomeDir()
 	if err != nil {
-		return ".grok"
+		return grokDirName
 	}
-	return filepath.Join(userHome, ".grok")
+	return filepath.Join(userHome, grokDirName)
 }
 
 func readHomeFile(home, name string) ([]byte, error) {

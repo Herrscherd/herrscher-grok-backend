@@ -21,12 +21,15 @@ const (
 	settingResume = "resume"
 	settingEnv    = "env"
 	envCmd        = "GROK_CMD"
+	grokName      = "grok"
+	envGrokHome   = "GROK_HOME"
+	grokDirName   = ".grok"
 )
 
 func init() {
 	contracts.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
-			Kind:     contracts.VendorGrok,
+			Kind:     grokName,
 			Category: contracts.CategoryBackend,
 			Status:   contracts.StatusLive,
 			Config: []contracts.Setting{
@@ -40,9 +43,10 @@ func init() {
 			Models:       Models(),
 			Capabilities: contracts.Capabilities{Gate: contracts.GrainTool},
 		},
-		Discover: discover,
-		Probe:    probe,
-		Limits:   limits,
+		Declaration: backendDeclaration(),
+		Discover:    discover,
+		Probe:       probe,
+		Limits:      limits,
 		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 			effort, err := effortSetting(cfg)
 			if err != nil {

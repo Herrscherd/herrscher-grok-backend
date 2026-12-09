@@ -11,7 +11,7 @@ func grokPlugin(t *testing.T) contracts.Plugin {
 	t.Helper()
 	plugins := contracts.Default.Backends()
 	for index := range plugins {
-		if plugins[index].Manifest.Kind == contracts.VendorGrok {
+		if plugins[index].Manifest.Kind == grokName {
 			return plugins[index]
 		}
 	}

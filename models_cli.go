@@ -74,7 +74,7 @@ func (o *boundedOutput) mentions(lowerText string) bool {
 }
 
 func accountEnv(getenv func(string) string) []string {
-	names := []string{contracts.EnvGrokHome, xaiKeyVariable, envAPIBaseURL}
+	names := []string{envGrokHome, xaiKeyVariable, envAPIBaseURL}
 	env := slices.DeleteFunc(os.Environ(), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
 		return slices.Contains(names, name)
