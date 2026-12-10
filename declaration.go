@@ -43,6 +43,10 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		},
 		LoginStatus:   grokLoginStatus{},
 		StatusEnvDrop: []string{xaiKeyVariable, grokCodeXAIKeyVariable},
+		Workspace:     workspacePreparer{},
+		Owned: contracts.OwnedPaths{
+			Worktree: []string{hookFileRelative, agentsFileRelative},
+		},
 	}
 }
 
