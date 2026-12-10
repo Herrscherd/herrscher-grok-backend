@@ -163,6 +163,22 @@ func TestHookFileLinkedOutOfTheWorkspaceIsRefused(t *testing.T) {
 	}
 }
 
+func TestHookFileLinkedInsideTheWorkspaceIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "elsewhere.json")
+	mustWrite(t, target, "original")
+	mustWrite(t, filepath.Join(dir, ".grok", "hooks", ".keep"), "")
+	if err := os.Symlink("../../elsewhere.json", filepath.Join(dir, hookFileRelative)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{approvalHook(true)}}); !errors.Is(err, ErrWorkspacePath) {
+		t.Fatalf("err = %v, want ErrWorkspacePath for a link inside the workspace", err)
+	}
+	if got := mustRead(t, target); got != "original" {
+		t.Fatalf("the file the link points to was overwritten: %q", got)
+	}
+}
+
 func TestGrokFolderLinkedOutOfTheWorkspaceIsRefused(t *testing.T) {
 	dir, outside := t.TempDir(), t.TempDir()
 	if err := os.Symlink(outside, filepath.Join(dir, ".grok")); err != nil {
