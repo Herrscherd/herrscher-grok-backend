@@ -123,7 +123,7 @@ func TestDiscoverListsTheModelsOfASignedInAccount(t *testing.T) {
 	if !slices.Equal(ids, []string{"grok-4.7", "grok-4.7-build-fast"}) {
 		t.Fatalf("ids = %q, want the two listed models once each", ids)
 	}
-	if _, err := contracts.MergeDiscovered(contracts.VendorGrok, Models(), specs); err != nil {
+	if _, err := contracts.MergeDiscovered(grokName, Models(), specs); err != nil {
 		t.Fatalf("discovered models do not merge into the catalogue: %v", err)
 	}
 }
@@ -140,10 +140,10 @@ func TestDiscoverReturnsNothingForASignedOutAccountOrAGatewayOnlyHost(t *testing
 }
 
 func TestAccountEnvTakesTheProfileVariablesFromTheAccount(t *testing.T) {
-	t.Setenv(contracts.EnvGrokHome, "/host/home")
+	t.Setenv(envGrokHome, "/host/home")
 	t.Setenv(xaiKeyVariable, "host-key")
 	env := accountEnv(func(name string) string {
-		if name == contracts.EnvGrokHome {
+		if name == envGrokHome {
 			return "/profile/home"
 		}
 		return ""

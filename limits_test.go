@@ -57,7 +57,7 @@ func runLimits(t *testing.T, files map[string]string, status int, body string) l
 	}))
 	t.Cleanup(server.Close)
 	access := contracts.ProbeAccess{Getenv: func(name string) string {
-		if name == contracts.EnvGrokHome {
+		if name == envGrokHome {
 			return home
 		}
 		return ""
@@ -322,7 +322,7 @@ func TestLimitsSendsTheCLIHeaders(t *testing.T) {
 
 func TestLimitsFromGrokHomeEnv(t *testing.T) {
 	if got := grokHome(func(name string) string {
-		if name == contracts.EnvGrokHome {
+		if name == envGrokHome {
 			return "/profile/home"
 		}
 		return ""
