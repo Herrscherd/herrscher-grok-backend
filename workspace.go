@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -92,12 +93,19 @@ func hookGroup(hook contracts.Hook) map[string]any {
 	handler := map[string]any{
 		typeKey:    commandType,
 		commandKey: commandLine(hook.Command),
-		timeoutKey: hookTimeoutSeconds,
+		timeoutKey: hookTimeout(hook),
 	}
 	if hook.FailClosed {
 		handler[failClosedKey] = true
 	}
 	return map[string]any{matcherKey: hookMatchAll, hooksKey: []map[string]any{handler}}
+}
+
+func hookTimeout(hook contracts.Hook) int64 {
+	if hook.Timeout <= 0 {
+		return hookTimeoutSeconds
+	}
+	return int64((hook.Timeout + time.Second - 1) / time.Second)
 }
 
 func checkHook(hook contracts.Hook) error {

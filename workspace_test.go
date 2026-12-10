@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -68,6 +69,19 @@ func TestHookFileIsTheApprovalHookTheHostWrites(t *testing.T) {
 	}
 	if got := mustRead(t, filepath.Join(dir, hookFileRelative)); got != hostApprovalHook {
 		t.Fatalf("hook file =\n%s\nwant the host's\n%s", got, hostApprovalHook)
+	}
+}
+
+func TestHookFileCarriesTheTimeoutOfTheHook(t *testing.T) {
+	dir := t.TempDir()
+	hook := approvalHook(true)
+	hook.Timeout = 90 * time.Second
+	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{hook}}); err != nil {
+		t.Fatalf("PrepareWorkspace: %v", err)
+	}
+	want := strings.Replace(hostApprovalHook, `"timeout": 900`, `"timeout": 90`, 1)
+	if got := mustRead(t, filepath.Join(dir, hookFileRelative)); got != want {
+		t.Fatalf("hook file =\n%s\nwant\n%s", got, want)
 	}
 }
 

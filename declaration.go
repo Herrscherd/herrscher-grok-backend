@@ -45,7 +45,8 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		StatusEnvDrop: []string{xaiKeyVariable, grokCodeXAIKeyVariable},
 		Workspace:     workspacePreparer{},
 		Owned: contracts.OwnedPaths{
-			Worktree: []string{hookFileRelative, agentsFileRelative},
+			Worktree:    []string{hookFileRelative, agentsFileRelative},
+			Overwritten: []string{hookFileRelative, agentsFileRelative},
 		},
 	}
 }
