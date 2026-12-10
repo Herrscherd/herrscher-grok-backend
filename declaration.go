@@ -8,7 +8,6 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Command: []string{defaultCmd, "login"},
 			Form:    contracts.LoginBrowser,
 		},
-		Status: []string{defaultCmd, "models"},
 		Home: contracts.HomeDeclaration{
 			Env: envGrokHome,
 			Dir: grokDirName,
