@@ -142,6 +142,9 @@ func isShellSafe(word string) bool {
 }
 
 func writeAgents(root *os.Root, instructions contracts.Instructions) error {
+	if instructions.Persona == "" && instructions.User == nil {
+		return nil
+	}
 	content := instructions.Persona
 	if instructions.User != nil {
 		content += userNotesHeading + *instructions.User
