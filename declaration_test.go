@@ -1,6 +1,10 @@
 package grok
 
-import "testing"
+import (
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 func TestBackendDeclarationIsValid(t *testing.T) {
 	if err := backendDeclaration().Validate(); err != nil {
@@ -53,5 +57,26 @@ func TestGrokLoginStatusReadsItsOutput(t *testing.T) {
 				t.Fatalf("SignedIn(%q) = %v, %v; want %v, error %v", tt.output, signed, err, tt.wantSigned, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestBackendDeclarationGuardsItsToolsUnderTheRuleNames(t *testing.T) {
+	aliases := backendDeclaration().Approval
+	for tool, want := range map[string]string{
+		"run_terminal_command": "Bash",
+		"write":                "Write",
+		"search_replace":       "Edit",
+		"hashline_edit":        "Edit",
+	} {
+		if aliases[tool] != want {
+			t.Errorf("alias of %s = %q, want %q: the call would run unasked", tool, aliases[tool], want)
+		}
+	}
+}
+
+func TestBackendDeclarationSendsItsKeysToXAI(t *testing.T) {
+	want := contracts.UpstreamDeclaration{BaseURL: "https://api.x.ai", Auth: contracts.GatewayAuthBearer, Telemetry: "x_ai"}
+	if got := backendDeclaration().Upstream; got != want {
+		t.Fatalf("upstream = %+v, want %+v", got, want)
 	}
 }
