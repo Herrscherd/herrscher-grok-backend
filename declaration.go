@@ -10,6 +10,9 @@ const (
 	grokCodeXAIKeyVariable = "GROK_CODE_XAI_API_KEY"
 	xaiProvider            = "xai"
 	xaiBaseURLSuffix       = "/v1"
+	xaiBaseURL             = "https://api.x.ai"
+	xaiTelemetryName       = "x_ai"
+	defaultContextWindow   = 256_000
 	grokUsageName          = "Grok"
 	grokUsageGlyph         = "𝕏"
 	grokUsageTone          = 0xe6e6e6
@@ -41,6 +44,13 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Tone:  grokUsageTone,
 			Order: grokUsageOrder,
 		},
+		Upstream: contracts.UpstreamDeclaration{
+			BaseURL:   xaiBaseURL,
+			Auth:      contracts.GatewayAuthBearer,
+			Telemetry: xaiTelemetryName,
+		},
+		ContextWindow: defaultContextWindow,
+		Approval:      approvalAliases(),
 		LoginStatus:   grokLoginStatus{},
 		StatusEnvDrop: []string{xaiKeyVariable, grokCodeXAIKeyVariable},
 		Workspace:     workspacePreparer{},
@@ -48,6 +58,24 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Worktree:    []string{hookFileRelative, agentsFileRelative},
 			Overwritten: []string{hookFileRelative, agentsFileRelative},
 		},
+	}
+}
+
+func approvalAliases() map[string]string {
+	return map[string]string{
+		"run_terminal_command": "Bash",
+		"read_file":            "Read",
+		"hashline_read":        "Read",
+		"search_replace":       "Edit",
+		"hashline_edit":        "Edit",
+		"write":                "Write",
+		"grep":                 "Grep",
+		"hashline_grep":        "Grep",
+		"list_dir":             "LS",
+		"todo_write":           "TodoWrite",
+		"spawn_subagent":       "Task",
+		"web_fetch":            "WebFetch",
+		"web_search":           "WebSearch",
 	}
 }
 
