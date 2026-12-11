@@ -1,0 +1,32 @@
+[
+  {
+    "id": "grok.setup.about",
+    "description": "Description of the Grok backend module",
+    "other": "Grok Build CLI, compte grok.com ou clé API xAI"
+  },
+  {
+    "id": "grok.setup.question",
+    "description": "Question of the Grok screen",
+    "other": "Comment l'agent se connecte à Grok ?"
+  },
+  {
+    "id": "grok.setup.account",
+    "description": "Grok sign-in choice",
+    "other": "compte grok.com"
+  },
+  {
+    "id": "grok.setup.account_hint",
+    "description": "Hint of the grok.com account choice",
+    "other": "connexion par grok login, sans clé"
+  },
+  {
+    "id": "grok.setup.key_hint",
+    "description": "Setup screen: example of the API key",
+    "other": "xai-…"
+  },
+  {
+    "id": "grok.setup.key_shadowed",
+    "description": "Grok key check when a grok.com login takes precedence over the key",
+    "other": "clé acceptée, mais grok passe par sa connexion grok.com avant toute clé : lancez grok logout pour utiliser la clé"
+  }
+]
