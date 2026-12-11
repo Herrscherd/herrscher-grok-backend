@@ -44,6 +44,8 @@ func init() {
 			Capabilities: contracts.Capabilities{Gate: contracts.GrainTool},
 		},
 		Declaration: backendDeclaration(),
+		Setup:       setupDeclaration(),
+		Catalog:     setupCatalog{},
 		Discover:    discover,
 		Probe:       probe,
 		Limits:      limits,
