@@ -29,9 +29,11 @@ const (
 func init() {
 	contracts.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
-			Kind:     grokName,
-			Category: contracts.CategoryBackend,
-			Status:   contracts.StatusLive,
+			Kind:        grokName,
+			DisplayName: "Grok",
+			Logo:        "grok",
+			Category:    contracts.CategoryBackend,
+			Status:      contracts.StatusLive,
 			Config: []contracts.Setting{
 				{Key: settingCmd, Env: envCmd, Help: "base command to run Grok Build", Default: defaultCmd},
 				{Key: settingModel, Env: "GROK_MODEL", Help: "model override"},

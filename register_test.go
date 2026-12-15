@@ -44,3 +44,16 @@ func TestFactoryRefusesAnUnknownEffort(t *testing.T) {
 		t.Fatalf("backend = %+v, want the trimmed effort and the resumed session", backend)
 	}
 }
+
+func TestManifestDeclaresDisplayIdentity(t *testing.T) {
+	for _, p := range contracts.Default.Backends() {
+		if p.Manifest.Kind != "grok" {
+			continue
+		}
+		if p.Manifest.DisplayName != "Grok" || p.Manifest.Logo != "grok" {
+			t.Fatalf("display identity = %q/%q, want Grok/grok", p.Manifest.DisplayName, p.Manifest.Logo)
+		}
+		return
+	}
+	t.Fatal("grok did not self-register into contracts.Default")
+}
