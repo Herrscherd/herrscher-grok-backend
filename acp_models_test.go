@@ -76,10 +76,10 @@ func TestDiscoverReportsAnAgentThatNamesNoModel(t *testing.T) {
 	}
 }
 
-func TestDiscoverLeavesOutTheBuiltInListOfASignedOutCLI(t *testing.T) {
+func TestDiscoverReportsASignedOutCLIInsteadOfItsBuiltInList(t *testing.T) {
 	specs, err := discoverWith(t, fakeGrok(t, signedOutList, `echo '`+agentAnswer+`'; cat > /dev/null`))
-	if err != nil || specs != nil {
-		t.Fatalf("signed out = %+v, %v; want no model", specs, err)
+	if !errors.Is(err, contracts.ErrSignedOut) || specs != nil {
+		t.Fatalf("signed out = %+v, %v; want ErrSignedOut", specs, err)
 	}
 }
 

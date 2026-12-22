@@ -62,6 +62,7 @@ func TestSetupLoginReadsTheAccountOfTheCLI(t *testing.T) {
 		name  string
 	}{
 		"account":    {setupShell{reply: "You are logged in with grok.com.\n\nDefault model: grok-4.7\n"}, contracts.SetupSignedIn, "grok.com"},
+		"notice":     {setupShell{reply: "A new version is available.\n\nYou are logged in with grok.com.\n"}, contracts.SetupSignedIn, "grok.com"},
 		"signed out": {setupShell{reply: "You are not authenticated.\n"}, contracts.SetupSignedOut, ""},
 		"failed":     {setupShell{reply: "You are logged in with grok.com.\n", err: errors.New("exit status 1")}, contracts.SetupSignedOut, ""},
 		"no CLI":     {setupShell{err: &exec.Error{Name: defaultCmd, Err: exec.ErrNotFound}}, contracts.SetupCommandMissing, defaultCmd},

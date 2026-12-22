@@ -68,12 +68,12 @@ func setupAccount(ctx context.Context, probe contracts.SetupProbe) (string, erro
 	if err != nil {
 		return "", err
 	}
-	status, _, _ := strings.Cut(string(out), "\n")
-	account, signedIn := strings.CutPrefix(strings.TrimSpace(status), grokSignedInPrefix)
-	if !signedIn {
-		return "", errSetupSignedOut
+	for line := range strings.Lines(string(out)) {
+		if account, signedIn := strings.CutPrefix(strings.TrimSpace(line), grokSignedInPrefix); signedIn {
+			return strings.TrimSuffix(account, "."), nil
+		}
 	}
-	return strings.TrimSuffix(account, "."), nil
+	return "", errSetupSignedOut
 }
 
 func checkSetupLogin(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {

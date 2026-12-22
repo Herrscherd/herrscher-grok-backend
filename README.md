@@ -162,9 +162,10 @@ unless `Verbose` is set, and it is never folded into a returned error.
 ## Health
 
 `Plugin.Probe` runs `grok models` in the environment of the account probed, which
-is the only command that tells the login without a turn. Its first line says it:
+is the only command that tells the login without a turn. The first line it
+recognises says it:
 
-| First line | State | Detail | Remedy |
+| Line | State | Detail | Remedy |
 |---|---|---|---|
 | `You are logged in with grok.com.` | `ok` | `health.connected` | |
 | `You are using XAI_API_KEY.` | `ok` | `health.connected` | |
@@ -220,7 +221,8 @@ sends the ACP `initialize` request and reads the models of the answer: the ID,
 the name, the context window, the reasoning efforts (lowest first) and the
 current model, which is the `Default`. It opens no session and runs no turn.
 `grok models` runs first to read the login: a signed out CLI answers with a list
-built into its release, which misses newer models, so it counts as no model.
+built into its release, which misses newer models, so the answer is
+`contracts.ErrSignedOut` and no model.
 Both commands share the deadline of the discovery; `grok models` took about a
 quarter of a second on a signed out CLI.
 

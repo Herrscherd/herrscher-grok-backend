@@ -1,8 +1,6 @@
 package grok
 
 import (
-	"strings"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -17,8 +15,6 @@ const (
 	grokUsageTone          = 0xe6e6e6
 	grokUsageOrder         = 3
 	grokSignedInPrefix     = "You are logged in with "
-	grokUsingAPIKeyPrefix  = "You are using XAI_API_KEY."
-	grokNotSignedInPrefix  = "You are not authenticated."
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -27,6 +23,7 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Command: []string{defaultCmd, "login"},
 			Form:    contracts.LoginBrowser,
 		},
+		Status: []string{defaultCmd, "models"},
 		Home: contracts.HomeDeclaration{
 			Env: envGrokHome,
 			Dir: grokDirName,
@@ -80,12 +77,12 @@ func approvalAliases() map[string]string {
 type grokLoginStatus struct{}
 
 func (grokLoginStatus) SignedIn(output []byte) (bool, error) {
-	text := strings.TrimSpace(string(output))
-	switch {
-	case strings.HasPrefix(text, grokSignedInPrefix), strings.HasPrefix(text, grokUsingAPIKeyPrefix):
+	switch parseLoginState(string(output)) {
+	case loginSession, loginAPIKey:
 		return true, nil
-	case strings.HasPrefix(text, grokNotSignedInPrefix):
+	case loginNone:
 		return false, nil
+	case loginUnknown:
 	}
 	return false, contracts.ErrLoginStatusUnrecognised
 }
