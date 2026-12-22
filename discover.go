@@ -19,8 +19,11 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 	}
 	base, env := baseCommand(command), accountEnv(access.Getenv)
 	signedOut, err := isSignedOut(ctx, base, env)
-	if err != nil || signedOut {
+	if err != nil {
 		return nil, err
+	}
+	if signedOut {
+		return nil, contracts.ErrSignedOut
 	}
 	return listAgentModels(ctx, base, env)
 }

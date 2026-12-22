@@ -220,7 +220,8 @@ sends the ACP `initialize` request and reads the models of the answer: the ID,
 the name, the context window, the reasoning efforts (lowest first) and the
 current model, which is the `Default`. It opens no session and runs no turn.
 `grok models` runs first to read the login: a signed out CLI answers with a list
-built into its release, which misses newer models, so it counts as no model.
+built into its release, which misses newer models, so the answer is
+`contracts.ErrSignedOut` and no model.
 Both commands share the deadline of the discovery; `grok models` took about a
 quarter of a second on a signed out CLI.
 
