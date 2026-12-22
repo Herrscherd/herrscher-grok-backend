@@ -15,7 +15,7 @@ func TestBackendDeclarationIsValid(t *testing.T) {
 
 func TestBackendDeclarationReadsTheLoginFromItsModelsCommand(t *testing.T) {
 	if status := backendDeclaration().Status; !slices.Equal(status, []string{"grok", "models"}) {
-		t.Fatalf("status = %v, want grok models, whose first line names the login", status)
+		t.Fatalf("status = %v, want grok models, whose output names the login", status)
 	}
 }
 
@@ -46,10 +46,11 @@ func TestGrokLoginStatusReadsItsOutput(t *testing.T) {
 		wantSigned bool
 		wantErr    bool
 	}{
-		"signed in":    {output: "You are logged in with a@example.test", wantSigned: true},
-		"api key":      {output: "You are using XAI_API_KEY.\n", wantSigned: true},
-		"not signed":   {output: "You are not authenticated.", wantSigned: false},
-		"unrecognised": {output: "hello", wantErr: true},
+		"signed in":      {output: "You are logged in with a@example.test", wantSigned: true},
+		"api key":        {output: "You are using XAI_API_KEY.\n", wantSigned: true},
+		"not signed":     {output: "You are not authenticated.", wantSigned: false},
+		"after a notice": {output: "A new version is available.\n\nYou are not authenticated.\n", wantSigned: false},
+		"unrecognised":   {output: "hello", wantErr: true},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

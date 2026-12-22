@@ -162,9 +162,10 @@ unless `Verbose` is set, and it is never folded into a returned error.
 ## Health
 
 `Plugin.Probe` runs `grok models` in the environment of the account probed, which
-is the only command that tells the login without a turn. Its first line says it:
+is the only command that tells the login without a turn. The first line it
+recognises says it:
 
-| First line | State | Detail | Remedy |
+| Line | State | Detail | Remedy |
 |---|---|---|---|
 | `You are logged in with grok.com.` | `ok` | `health.connected` | |
 | `You are using XAI_API_KEY.` | `ok` | `health.connected` | |

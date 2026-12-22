@@ -88,8 +88,6 @@ func parseLoginState(output string) loginState {
 	for line := range strings.Lines(stripANSI(output)) {
 		text := strings.ToLower(strings.TrimSpace(line))
 		switch {
-		case text == "":
-			continue
 		case strings.HasPrefix(text, signedInPrefix):
 			return loginSession
 		case strings.HasPrefix(text, apiKeyPrefix):
@@ -97,7 +95,6 @@ func parseLoginState(output string) loginState {
 		case strings.HasPrefix(text, notSignedInPrefix):
 			return loginNone
 		}
-		return loginUnknown
 	}
 	return loginUnknown
 }
