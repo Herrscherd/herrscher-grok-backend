@@ -221,6 +221,8 @@ the name, the context window, the reasoning efforts (lowest first) and the
 current model, which is the `Default`. It opens no session and runs no turn.
 `grok models` runs first to read the login: a signed out CLI answers with a list
 built into its release, which misses newer models, so it counts as no model.
+Both commands share the deadline of the discovery; `grok models` took about a
+quarter of a second on a signed out CLI.
 
 Every model is route `native`, so a host under the `gateway-only` policy runs no
 listing and gets no model. The listing carries no price: `grok` reports the cost
