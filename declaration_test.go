@@ -1,6 +1,7 @@
 package grok
 
 import (
+	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -12,9 +13,9 @@ func TestBackendDeclarationIsValid(t *testing.T) {
 	}
 }
 
-func TestBackendDeclarationDeclaresNoStatus(t *testing.T) {
-	if status := backendDeclaration().Status; status != nil {
-		t.Fatalf("status = %v, want none: grok has no verifiable auth subcommand", status)
+func TestBackendDeclarationReadsTheLoginFromItsModelsCommand(t *testing.T) {
+	if status := backendDeclaration().Status; !slices.Equal(status, []string{"grok", "models"}) {
+		t.Fatalf("status = %v, want grok models, whose first line names the login", status)
 	}
 }
 
