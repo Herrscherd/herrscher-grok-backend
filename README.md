@@ -218,8 +218,9 @@ endpoint.
 No model is written in this module. `Plugin.Discover` starts `grok agent stdio`,
 sends the ACP `initialize` request and reads the models of the answer: the ID,
 the name, the context window, the reasoning efforts (lowest first) and the
-current model, which is the `Default`. It opens no session and runs no turn, and
-the CLI answers whether the account is signed in or not.
+current model, which is the `Default`. It opens no session and runs no turn.
+`grok models` runs first to read the login: a signed out CLI answers with a list
+built into its release, which misses newer models, so it counts as no model.
 
 Every model is route `native`, so a host under the `gateway-only` policy runs no
 listing and gets no model. The listing carries no price: `grok` reports the cost

@@ -19,7 +19,7 @@ const agentAnswer = `{"jsonrpc":"2.0","method":"notice","params":{}}
 
 func fakeAgent(t *testing.T, answer string) string {
 	t.Helper()
-	return writeStubScript(t, `[ "$1 $2" = "agent stdio" ] || exit 9
+	return fakeGrok(t, signedInListing, `[ "$1 $2" = "agent stdio" ] || exit 9
 read -r request
 case "$request" in *'"method":"initialize"'*) ;; *) exit 8;; esac
 printf '%s\n' '`+answer+`'
@@ -73,6 +73,13 @@ func TestDiscoverReportsAnAgentThatNamesNoModel(t *testing.T) {
 	}
 	if _, err := discoverWith(t, filepath.Join(t.TempDir(), "absent")); err == nil {
 		t.Fatal("a missing binary lists no error")
+	}
+}
+
+func TestDiscoverLeavesOutTheBuiltInListOfASignedOutCLI(t *testing.T) {
+	specs, err := discoverWith(t, fakeGrok(t, signedOutList, `echo '`+agentAnswer+`'; cat > /dev/null`))
+	if err != nil || specs != nil {
+		t.Fatalf("signed out = %+v, %v; want no model", specs, err)
 	}
 }
 

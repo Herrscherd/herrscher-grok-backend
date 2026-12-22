@@ -78,7 +78,8 @@ func listAgentModels(ctx context.Context, base, env []string) ([]contracts.Model
 	state, askErr := askModelState(stdin, stdout)
 	callerErr := ctx.Err()
 	cancel()
-	if waitErr := cmd.Wait(); askErr != nil {
+	waitErr := cmd.Wait()
+	if askErr != nil {
 		return nil, fmt.Errorf("list grok models: %w", errors.Join(askErr, callerErr, waitErr))
 	}
 	return specsFromAgent(state), nil
