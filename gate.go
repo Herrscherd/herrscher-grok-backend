@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -24,6 +25,15 @@ const (
 // directory, so every tool call of the turn would run unasked. Every
 // [*GateError] matches it.
 var ErrGateNotLoaded = errors.New("grok does not load the herrscher approval hook, the turn is refused")
+
+// OutputTooLargeError reports a CLI answer longer than Limit bytes.
+type OutputTooLargeError struct {
+	Limit int
+}
+
+func (e *OutputTooLargeError) Error() string {
+	return fmt.Sprintf("grok output is longer than %d bytes", e.Limit)
+}
 
 // GateReason says why the herrscher approval hook was not found loaded.
 type GateReason uint8
