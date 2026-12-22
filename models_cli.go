@@ -4,26 +4,20 @@ import (
 	"bytes"
 	"context"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const (
 	boundedWaitDelay  = 2 * time.Second
 	boundedOutputMax  = 256 << 10
-	modelsHeading     = "available models:"
 	signedInPrefix    = "you are logged in"
 	apiKeyPrefix      = "you are using xai_api_key"
 	notSignedInPrefix = "you are not authenticated"
 	xaiKeyVariable    = "XAI_API_KEY"
 	envAPIBaseURL     = "GROK_XAI_API_BASE_URL"
 )
-
-var modelIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 type loginState uint8
 
@@ -106,48 +100,6 @@ func parseLoginState(output string) loginState {
 		return loginUnknown
 	}
 	return loginUnknown
-}
-
-func parseModelsOutput(output string) []contracts.ModelSpec {
-	var specs []contracts.ModelSpec
-	seen := make(map[string]bool)
-	listing := false
-	for line := range strings.Lines(stripANSI(output)) {
-		text := strings.TrimSpace(line)
-		if strings.EqualFold(text, modelsHeading) {
-			listing = true
-			continue
-		}
-		modelID, ok := listedModel(text)
-		if !listing || !ok || seen[modelID] {
-			continue
-		}
-		seen[modelID] = true
-		specs = append(specs, contracts.ModelSpec{ID: modelID, Label: modelID, Arg: modelID, Route: contracts.RouteNative})
-	}
-	return specs
-}
-
-func listedModel(line string) (string, bool) {
-	rest, marked := strings.CutPrefix(line, "* ")
-	if !marked {
-		rest, marked = strings.CutPrefix(line, "- ")
-	}
-	if !marked {
-		return "", false
-	}
-	modelID, marker, hasMarker := strings.Cut(strings.TrimSpace(rest), " ")
-	if hasMarker && !isParenthesised(strings.TrimSpace(marker)) {
-		return "", false
-	}
-	if !modelIDPattern.MatchString(modelID) {
-		return "", false
-	}
-	return modelID, true
-}
-
-func isParenthesised(text string) bool {
-	return strings.HasPrefix(text, "(") && strings.HasSuffix(text, ")")
 }
 
 func stripANSI(text string) string {

@@ -1,7 +1,6 @@
 package grok
 
 import (
-	"errors"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -24,23 +23,16 @@ func TestManifestDeclaresAValidGatedBackend(t *testing.T) {
 	if manifest.Category != contracts.CategoryBackend || manifest.Capabilities.Gate != contracts.GrainTool {
 		t.Fatalf("manifest = %+v, want a backend that gates every tool call", manifest)
 	}
-	if err := contracts.ValidateModels(manifest.Kind, manifest.Models); err != nil {
-		t.Fatal(err)
-	}
 }
 
-func TestFactoryRefusesAnUnknownEffort(t *testing.T) {
+func TestFactoryLeavesTheEffortToTheCLI(t *testing.T) {
 	plugin := grokPlugin(t)
-	_, err := plugin.Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{settingEffort: "max"}})
-	if !errors.Is(err, ErrInvalidSetting) {
-		t.Fatalf("err = %v, want ErrInvalidSetting", err)
-	}
-	backend, err := plugin.Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{settingEffort: " high ", settingResume: "sess"}})
+	backend, err := plugin.Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{settingEffort: " newest ", settingResume: "sess"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	stream, isStream := backend.(*streamResponder)
-	if !isStream || stream.effort != "high" || stream.ResumeToken() != "sess" {
+	if !isStream || stream.effort != "newest" || stream.ResumeToken() != "sess" {
 		t.Fatalf("backend = %+v, want the trimmed effort and the resumed session", backend)
 	}
 }

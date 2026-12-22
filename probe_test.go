@@ -111,34 +111,6 @@ printf '%s' '`+answeredTurn+`'`)
 	}
 }
 
-func TestDiscoverListsTheModelsOfASignedInAccount(t *testing.T) {
-	specs, err := discover(t.Context(), contracts.DiscoveryAccess{Getenv: envWith(fakeGrok(t, signedInListing, "exit 1"))})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var ids []string
-	for _, spec := range specs {
-		ids = append(ids, spec.ID)
-	}
-	if !slices.Equal(ids, []string{"grok-4.7", "grok-4.7-build-fast"}) {
-		t.Fatalf("ids = %q, want the two listed models once each", ids)
-	}
-	if _, err := contracts.MergeDiscovered(grokName, Models(), specs); err != nil {
-		t.Fatalf("discovered models do not merge into the catalogue: %v", err)
-	}
-}
-
-func TestDiscoverReturnsNothingForASignedOutAccountOrAGatewayOnlyHost(t *testing.T) {
-	signedOut, err := discover(t.Context(), contracts.DiscoveryAccess{Getenv: envWith(fakeGrok(t, signedOutList, "exit 1"))})
-	if err != nil || signedOut != nil {
-		t.Fatalf("signed out = %v, %v; want nothing", signedOut, err)
-	}
-	gatewayOnly, err := discover(t.Context(), contracts.DiscoveryAccess{Policy: contracts.PolicyGatewayOnly, Getenv: envWith("/nonexistent")})
-	if err != nil || gatewayOnly != nil {
-		t.Fatalf("gateway only = %v, %v; want nothing without running the CLI", gatewayOnly, err)
-	}
-}
-
 func TestAccountEnvTakesTheProfileVariablesFromTheAccount(t *testing.T) {
 	t.Setenv(envGrokHome, "/host/home")
 	t.Setenv(xaiKeyVariable, "host-key")

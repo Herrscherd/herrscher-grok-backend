@@ -31,7 +31,7 @@ command older than that fetches it on first use.
 |---|---|---|---|
 | `cmd` | `GROK_CMD` | `grok` | the command to run, split on spaces |
 | `model` | `GROK_MODEL` | | the model a session gets when it names none, passed as `--model` |
-| `effort` | `GROK_EFFORT` | | `low`, `medium`, `high` or `xhigh`, passed as `--reasoning-effort`; any other value fails the factory with `ErrInvalidSetting` |
+| `effort` | `GROK_EFFORT` | | one the model supports, passed as `--reasoning-effort`; `grok` refuses the others |
 | `dir` | `GROK_DIR` | | the working directory the CLI runs in |
 | `resume` | | | the session to resume, fed by the host at construction, never set by an operator |
 | `env` | | | the session environment, `K=V` per line, fed by the host at construction, never set by an operator |
@@ -215,17 +215,19 @@ endpoint.
 
 ## Model catalog
 
-`Models` (`models.go`) is the catalogue of the Grok Build models: Grok 4.7,
-Grok 4.7 Fast, and the hidden Grok 4.6 and Grok 4.5. Every entry is route
-`native`, so a host under the `gateway-only` policy drops the whole catalogue.
-The efforts are the ones `grok` accepts, `xhigh` excepted on Grok 4.5. The
-context window is 256K, the `context_window` Grok 1.0.92 caches for each of these
-models in `~/.grok/models_cache.json`. Prices are left at 0: `grok` reports the
-cost of a turn in the `result` event when its server stamps one, which it does for
-API key traffic and often not on a grok.com login. Without it the cost is 0.
+No model is written in this module. `Plugin.Discover` starts `grok agent stdio`,
+sends the ACP `initialize` request and reads the models of the answer: the ID,
+the name, the context window, the reasoning efforts (lowest first) and the
+current model, which is the `Default`. It opens no session and runs no turn.
+`grok models` runs first to read the login: a signed out CLI answers with a list
+built into its release, which misses newer models, so it counts as no model.
+Both commands share the deadline of the discovery; `grok models` took about a
+quarter of a second on a signed out CLI.
 
-`Plugin.Discover` adds what `grok models` lists for a signed-in account, and
-nothing for an account that is not signed in.
+Every model is route `native`, so a host under the `gateway-only` policy runs no
+listing and gets no model. The listing carries no price: `grok` reports the cost
+of a turn in the `result` event when its server stamps one, which it does for
+API key traffic and often not on a grok.com login. Without it the cost is 0.
 
 ## Not implemented
 

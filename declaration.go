@@ -12,7 +12,6 @@ const (
 	xaiBaseURLSuffix       = "/v1"
 	xaiBaseURL             = "https://api.x.ai"
 	xaiTelemetryName       = "x_ai"
-	defaultContextWindow   = 256_000
 	grokUsageName          = "Grok"
 	grokUsageGlyph         = "𝕏"
 	grokUsageTone          = 0xe6e6e6
@@ -49,7 +48,6 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Auth:      contracts.GatewayAuthBearer,
 			Telemetry: xaiTelemetryName,
 		},
-		ContextWindow: defaultContextWindow,
 		Approval:      approvalAliases(),
 		LoginStatus:   grokLoginStatus{},
 		StatusEnvDrop: []string{xaiKeyVariable, grokCodeXAIKeyVariable},

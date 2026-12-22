@@ -2,41 +2,33 @@ package grok
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
-
-// OutputTooLargeError reports a CLI listing or status longer than Limit bytes.
-type OutputTooLargeError struct {
-	Limit int
-}
-
-func (e *OutputTooLargeError) Error() string {
-	return fmt.Sprintf("grok output is longer than %d bytes", e.Limit)
-}
 
 func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 	if !access.Policy.Allows(contracts.RouteNative) {
 		return nil, nil
 	}
-	getenv := access.Getenv
 	command := ""
-	if getenv != nil {
-		command = strings.TrimSpace(getenv(envCmd))
+	if access.Getenv != nil {
+		command = access.Getenv(envCmd)
 	}
-	output, runErr := runBounded(ctx, append(slices.Clone(baseCommand(command)), "models"), "", accountEnv(getenv))
-	if runErr != nil {
-		return nil, fmt.Errorf("grok models: %w", runErr)
+	base, env := baseCommand(command), accountEnv(access.Getenv)
+	signedOut, err := isSignedOut(ctx, base, env)
+	if err != nil || signedOut {
+		return nil, err
 	}
-	if output.stdout.exceeded {
-		return nil, &OutputTooLargeError{Limit: boundedOutputMax}
+	return listAgentModels(ctx, base, env)
+}
+
+func isSignedOut(ctx context.Context, base, env []string) (bool, error) {
+	output, err := runBounded(ctx, append(slices.Clone(base), "models"), "", env)
+	if err != nil {
+		return false, fmt.Errorf("read the grok login: %w", errors.Join(err, ctx.Err()))
 	}
-	listing := output.stdout.data.String()
-	if parseLoginState(listing) == loginNone {
-		return nil, nil
-	}
-	return parseModelsOutput(listing), nil
+	return parseLoginState(output.stdout.data.String()) == loginNone, nil
 }
