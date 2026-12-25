@@ -254,28 +254,6 @@ func TestSuccessfulTurnReturnsWhenEscapedGrandchildHoldsStdin(t *testing.T) {
 	}
 }
 
-func TestTurnKeepsOutputWhenEscapedHolderHasNoReadDeadline(t *testing.T) {
-	pidPath := grandchildPidFile(t)
-	stub := writeStubScript(t, fmt.Sprintf("cat > /dev/null\nsetsid sh -c 'echo $$ > %[1]s; exec sleep 25' &\nwhile [ ! -s %[1]s ]; do :; done\n%[2]s", pidPath, turnResultLine))
-	backend, err := NewBackend(t.Context(), Config{Cmd: stub})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, ok := backend.(*streamResponder)
-	if !ok {
-		t.Fatalf("backend is %T, want *streamResponder", backend)
-	}
-	stream.setDeadline = func(*os.File, time.Time) error { return os.ErrNoDeadline }
-
-	outcome := respondWithGuard(t.Context(), t, backend, "hi", respondLimit)
-	if outcome.err != nil {
-		t.Fatalf("Respond error = %v, want nil", outcome.err)
-	}
-	if outcome.text != "ok" {
-		t.Fatalf("Respond text = %q, want ok", outcome.text)
-	}
-}
-
 func TestDiscoverDeadlineKillsWholeProcessGroup(t *testing.T) {
 	pidPath := grandchildPidFile(t)
 	stub := writeStubScript(t, fmt.Sprintf("sleep 25 &\necho $! > %s\nsleep 30", pidPath))

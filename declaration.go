@@ -1,6 +1,7 @@
 package grok
 
 import (
+	"github.com/Herrscherd/herrscher-backend-kit/workspace"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -50,8 +51,8 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		StatusEnvDrop: []string{xaiKeyVariable, grokCodeXAIKeyVariable},
 		Workspace:     workspacePreparer{},
 		Owned: contracts.OwnedPaths{
-			Worktree:    []string{hookFileRelative, agentsFileRelative},
-			Overwritten: []string{hookFileRelative, agentsFileRelative},
+			Worktree:    []string{hookFileRelative, workspace.AgentsFile},
+			Overwritten: []string{hookFileRelative, workspace.AgentsFile},
 		},
 	}
 }

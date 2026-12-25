@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -17,6 +19,7 @@ const (
 	acpInitialize     = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}` + "\n"
 	acpFrameMax       = 1 << 20
 	acpFrameChunkSize = 64 << 10
+	agentWaitDelay    = 2 * time.Second
 )
 
 // ErrModelsUnanswered reports a grok agent that ended or refused before it named its models.
@@ -61,9 +64,8 @@ type acpEffort struct {
 func listAgentModels(ctx context.Context, base, env []string) ([]contracts.ModelSpec, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stderr := &cappedBuffer{limit: boundedOutputMax}
-	cmd := turnCommand(ctx, childSpec{argv: append(slices.Clone(base), "agent", "stdio"), env: env, stderr: stderr})
-	cmd.WaitDelay = boundedWaitDelay
+	cmd := child.Command{Argv: append(slices.Clone(base), "agent", "stdio"), Env: env}.Cmd(ctx)
+	cmd.WaitDelay = agentWaitDelay
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("open grok agent stdin: %w", err)

@@ -289,7 +289,7 @@ printf '{"type":"end","stopReason":"end_turn","sessionId":"s"}\n'`)
 }
 
 func TestTurnArgvOmitsTheFlagsLeftEmpty(t *testing.T) {
-	argv := turnArgv(baseCommand("grok --debug"), turnFlags{})
+	argv := turnArgv([]string{"grok", "--debug"}, turnFlags{})
 	want := []string{"grok", "--debug", "-p", "--output-format", "streaming-json", "--always-approve", "--no-auto-update"}
 	if !slices.Equal(argv, want) {
 		t.Fatalf("argv = %q, want %q", argv, want)

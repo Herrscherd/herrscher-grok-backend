@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -104,11 +105,11 @@ func TestAGatedTurnIsRefusedUnderAManagedHooksOnlyPolicy(t *testing.T) {
 
 func TestTheGateReadsAnInspectListingPastTheProbeBound(t *testing.T) {
 	gateEnv(t, "ask")
-	filler := `{"event":"session_start","target":"` + strings.Repeat("x", boundedOutputMax) + `","source":{"type":"user"}}`
+	filler := `{"event":"session_start","target":"` + strings.Repeat("x", child.CaptureLimit) + `","source":{"type":"user"}}`
 	hooks := projectHook(t, gatedCommand, false)
 	fake := gatedStub(t, "["+filler+","+hooks[1:])
 	if turn := respond(t, newStubBackend(t, Config{Cmd: fake.stub}), "hi"); turn.err != nil || !fileExists(fake.marker) {
-		t.Fatalf("err = %v, want a listing over %d bytes read whole", turn.err, boundedOutputMax)
+		t.Fatalf("err = %v, want a listing over %d bytes read whole", turn.err, child.CaptureLimit)
 	}
 }
 

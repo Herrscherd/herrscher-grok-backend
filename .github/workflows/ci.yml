@@ -41,5 +41,5 @@ jobs:
         env:
           HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
         run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
-      - name: Output grace and prompt writer on Windows
-        run: go test -race -run 'ReadOutputGrace|WritePrompt' .
+      - name: Probe and model discovery on Windows
+        run: go test -race -run 'TestProbeOfAMissingBinaryIsOff|TestDiscoverRunsNothingUnderAGatewayOnlyHost' .
