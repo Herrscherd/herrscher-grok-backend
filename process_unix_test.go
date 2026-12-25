@@ -266,3 +266,12 @@ func TestDiscoverDeadlineKillsWholeProcessGroup(t *testing.T) {
 	}
 	assertGrandchildGone(t, readGrandchildPid(t, pidPath))
 }
+
+func TestTurnThatKeepsPrintingAfterItsResultIsNotBlocked(t *testing.T) {
+	stub := writeStubScript(t, "cat > /dev/null\n"+turnResultLine+"\nhead -c 1048576 /dev/zero")
+	backend := newStubBackend(t, Config{Cmd: stub})
+	outcome := respondWithGuard(t.Context(), t, backend, "hi", respondLimit)
+	if outcome.err != nil || outcome.text != "ok" {
+		t.Fatalf("text = %q, err = %v, want the answer and no error", outcome.text, outcome.err)
+	}
+}

@@ -125,3 +125,14 @@ func TestAccountEnvTakesTheProfileVariablesFromTheAccount(t *testing.T) {
 		t.Fatalf("env does not follow the account: %q", env)
 	}
 }
+
+func TestDeepProbeRunsItsTurnInTheConfiguredDirectory(t *testing.T) {
+	dir := t.TempDir()
+	stub := fakeGrok(t, signedInListing, leaveMarkInDirectory+"; printf '%s' '"+answeredTurn+"'")
+	config := contracts.PluginConfig{Settings: map[string]string{settingDir: dir}}
+	report := probe(t.Context(), contracts.ProbeAccess{Config: config, Getenv: envWith(stub), Deep: true})
+	if report.State != contracts.HealthOK {
+		t.Fatalf("report = %+v, want ok", report)
+	}
+	assertRanIn(t, dir)
+}

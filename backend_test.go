@@ -309,3 +309,21 @@ func TestTurnArgvOmitsTheFlagsLeftEmpty(t *testing.T) {
 		t.Fatalf("argv = %q, want %q", argv, want)
 	}
 }
+
+const leaveMarkInDirectory = "touch ran-here"
+
+func assertRanIn(t *testing.T, dir string) {
+	t.Helper()
+	if !fileExists(filepath.Join(dir, "ran-here")) {
+		t.Fatalf("grok did not run in its working directory %s", dir)
+	}
+}
+
+func TestTurnRunsInTheConfiguredDirectory(t *testing.T) {
+	dir := t.TempDir()
+	stub := writeStubScript(t, "cat > /dev/null\n"+leaveMarkInDirectory+"\nprintf '"+`{"type":"end","stopReason":"end_turn","sessionId":"s"}\n`+"'")
+	if turn := respond(t, newStubBackend(t, Config{Cmd: stub, Dir: dir}), "hi"); turn.err != nil {
+		t.Fatal(turn.err)
+	}
+	assertRanIn(t, dir)
+}

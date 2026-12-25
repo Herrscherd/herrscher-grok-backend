@@ -125,3 +125,14 @@ func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
+
+func TestTheHooksAreInspectedInTheWorkingDirectoryOfTheTurn(t *testing.T) {
+	gateEnv(t, "ask")
+	dir := t.TempDir()
+	stub := writeStubScript(t, leaveMarkInDirectory+"\nexit 1")
+	turn := respond(t, newStubBackend(t, Config{Cmd: stub, Dir: dir}), "hi")
+	if refused, isRefused := errors.AsType[*GateError](turn.err); !isRefused || refused.Reason != GateInspectFailed {
+		t.Fatalf("err = %v, want the failed inspection only", turn.err)
+	}
+	assertRanIn(t, dir)
+}
