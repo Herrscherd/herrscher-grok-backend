@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -130,14 +131,14 @@ func TestAToolCallThatStartsFinishedIsClosedAtOnce(t *testing.T) {
 }
 
 func TestOpenToolCallsAreBounded(t *testing.T) {
-	lines := make([]string, 0, maxOpenToolCalls+2)
-	for index := range maxOpenToolCalls + 1 {
+	lines := make([]string, 0, toolcall.MaxOpen+2)
+	for index := range toolcall.MaxOpen + 1 {
 		lines = append(lines, startLine(fmt.Sprintf("c%d", index), "grep", `{}`))
 	}
 	lines = append(lines, endLine)
 	events, _ := readTurnEvents(t, lines...)
 	starts := eventsOfKind(events, contracts.BackendKindTool)
-	if starts[maxOpenToolCalls-1].ToolCall == nil || starts[maxOpenToolCalls].ToolCall != nil {
+	if starts[toolcall.MaxOpen-1].ToolCall == nil || starts[toolcall.MaxOpen].ToolCall != nil {
 		t.Fatal("the call past the open bound was followed, or one under it was not")
 	}
 }

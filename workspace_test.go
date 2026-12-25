@@ -131,7 +131,7 @@ func TestHookWithoutEventOrCommandIsRefused(t *testing.T) {
 
 func TestCommandWordsReadBackAsTheSameArgv(t *testing.T) {
 	argv := []string{"/my dir/herrscher", "approve", "hook", "it's", "$HOME", "--rtk"}
-	script := "printf '%s\\n' " + commandLine(argv)
+	script := "printf '%s\\n' " + workspace.ShellCommand(argv)
 	out, err := exec.CommandContext(t.Context(), "sh", "-c", script).Output()
 	if err != nil {
 		t.Fatal(err)
