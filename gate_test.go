@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -104,11 +105,11 @@ func TestAGatedTurnIsRefusedUnderAManagedHooksOnlyPolicy(t *testing.T) {
 
 func TestTheGateReadsAnInspectListingPastTheProbeBound(t *testing.T) {
 	gateEnv(t, "ask")
-	filler := `{"event":"session_start","target":"` + strings.Repeat("x", boundedOutputMax) + `","source":{"type":"user"}}`
+	filler := `{"event":"session_start","target":"` + strings.Repeat("x", child.CaptureLimit) + `","source":{"type":"user"}}`
 	hooks := projectHook(t, gatedCommand, false)
 	fake := gatedStub(t, "["+filler+","+hooks[1:])
 	if turn := respond(t, newStubBackend(t, Config{Cmd: fake.stub}), "hi"); turn.err != nil || !fileExists(fake.marker) {
-		t.Fatalf("err = %v, want a listing over %d bytes read whole", turn.err, boundedOutputMax)
+		t.Fatalf("err = %v, want a listing over %d bytes read whole", turn.err, child.CaptureLimit)
 	}
 }
 
@@ -123,4 +124,26 @@ func TestABypassSessionIsNotGated(t *testing.T) {
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+func TestTheHooksAreInspectedInTheWorkingDirectoryOfTheTurn(t *testing.T) {
+	gateEnv(t, "ask")
+	dir := t.TempDir()
+	stub := writeStubScript(t, leaveMarkInDirectory+"\nexit 1")
+	turn := respond(t, newStubBackend(t, Config{Cmd: stub, Dir: dir}), "hi")
+	if refused, isRefused := errors.AsType[*GateError](turn.err); !isRefused || refused.Reason != GateInspectFailed {
+		t.Fatalf("err = %v, want the failed inspection only", turn.err)
+	}
+	assertRanIn(t, dir)
+}
+
+func TestTheHooksAreInspectedInTheEnvironmentOfTheTurn(t *testing.T) {
+	gateEnv(t, "ask")
+	record := filepath.Join(t.TempDir(), "home")
+	stub := writeStubScript(t, recordHome(record)+"\nexit 1")
+	config := Config{Cmd: stub, Env: map[string]string{envGrokHome: accountHome}}
+	if turn := respond(t, newStubBackend(t, config), "hi"); !errors.Is(turn.err, ErrGateNotLoaded) {
+		t.Fatalf("err = %v, want the failed inspection", turn.err)
+	}
+	assertAccountHome(t, record)
 }

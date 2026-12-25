@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -153,9 +153,9 @@ func (s *turnState) forward(event contracts.BackendEvent) {
 func readTurn(reader *bufio.Reader, onEvent func(contracts.BackendEvent)) (turnResult, error) {
 	state := &turnState{onEvent: onEvent}
 	for {
-		line, err := readLine(reader)
-		if _, isTooLong := errors.AsType[*LineTooLongError](err); isTooLong {
-			return state.partial(), err
+		line, err := child.ReadLine(reader, maxStreamLine)
+		if errors.Is(err, child.ErrLineTooLong) {
+			return state.partial(), &LineTooLongError{Limit: maxStreamLine}
 		}
 		outcome, consumeErr := state.consume(line)
 		switch {
@@ -166,20 +166,6 @@ func readTurn(reader *bufio.Reader, onEvent func(contracts.BackendEvent)) (turnR
 		case err != nil:
 			state.flushBlocks()
 			return state.partial(), &StreamEndedError{Unparsable: state.unparsable, Cause: err}
-		}
-	}
-}
-
-func readLine(reader *bufio.Reader) ([]byte, error) {
-	var line []byte
-	for {
-		chunk, err := reader.ReadSlice('\n')
-		if len(line)+len(chunk) > maxStreamLine {
-			return nil, &LineTooLongError{Limit: maxStreamLine}
-		}
-		line = append(line, chunk...)
-		if !errors.Is(err, bufio.ErrBufferFull) {
-			return line, err
 		}
 	}
 }
@@ -365,9 +351,4 @@ func turnModels(usage map[string]modelUsage) []contracts.ModelUsage {
 		return strings.Compare(left.Model, right.Model)
 	})
 	return models
-}
-
-func drainPipe(pipe io.Reader) error {
-	_, err := io.Copy(io.Discard, pipe)
-	return err
 }

@@ -1,17 +1,14 @@
 package grok
 
 import (
-	"bytes"
-	"context"
 	"os"
 	"slices"
 	"strings"
-	"time"
+
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 )
 
 const (
-	boundedWaitDelay  = 2 * time.Second
-	boundedOutputMax  = 256 << 10
 	signedInPrefix    = "you are logged in"
 	apiKeyPrefix      = "you are using xai_api_key"
 	notSignedInPrefix = "you are not authenticated"
@@ -27,45 +24,6 @@ const (
 	loginAPIKey
 	loginNone
 )
-
-type cappedBuffer struct {
-	data     bytes.Buffer
-	limit    int
-	exceeded bool
-}
-
-func (b *cappedBuffer) Write(data []byte) (int, error) {
-	accepted := min(len(data), max(b.limit-b.data.Len(), 0))
-	if accepted < len(data) {
-		b.exceeded = true
-	}
-	if _, err := b.data.Write(data[:accepted]); err != nil {
-		return 0, err
-	}
-	return len(data), nil
-}
-
-type boundedOutput struct {
-	stdout cappedBuffer
-	stderr cappedBuffer
-}
-
-func runBounded(ctx context.Context, argv []string, dir string, env []string) (*boundedOutput, error) {
-	return runBoundedWithin(ctx, argv, dir, env, boundedOutputMax)
-}
-
-func runBoundedWithin(ctx context.Context, argv []string, dir string, env []string, limit int) (*boundedOutput, error) {
-	output := &boundedOutput{stdout: cappedBuffer{limit: limit}, stderr: cappedBuffer{limit: boundedOutputMax}}
-	cmd := turnCommand(ctx, childSpec{argv: argv, dir: dir, env: env, stderr: &output.stderr})
-	cmd.Stdout = &output.stdout
-	cmd.WaitDelay = boundedWaitDelay
-	return output, cmd.Run()
-}
-
-func (o *boundedOutput) mentions(lowerText string) bool {
-	return strings.Contains(strings.ToLower(o.stdout.data.String()), lowerText) ||
-		strings.Contains(strings.ToLower(o.stderr.data.String()), lowerText)
-}
 
 func accountEnv(getenv func(string) string) []string {
 	names := []string{envGrokHome, xaiKeyVariable, envAPIBaseURL}
@@ -85,7 +43,7 @@ func accountEnv(getenv func(string) string) []string {
 }
 
 func parseLoginState(output string) loginState {
-	for line := range strings.Lines(stripANSI(output)) {
+	for line := range strings.Lines(child.StripANSI(output)) {
 		text := strings.ToLower(strings.TrimSpace(line))
 		switch {
 		case strings.HasPrefix(text, signedInPrefix):
@@ -97,20 +55,4 @@ func parseLoginState(output string) loginState {
 		}
 	}
 	return loginUnknown
-}
-
-func stripANSI(text string) string {
-	kept := make([]rune, 0, len(text))
-	inEscape := false
-	for _, char := range text {
-		switch {
-		case char == '\x1b':
-			inEscape = true
-		case inEscape && ((char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z')):
-			inEscape = false
-		case !inEscape:
-			kept = append(kept, char)
-		}
-	}
-	return string(kept)
 }

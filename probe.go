@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -55,18 +56,18 @@ func probeTargetOf(access contracts.ProbeAccess) probeTarget {
 	if command == "" {
 		command = getenv(envCmd)
 	}
-	return probeTarget{base: baseCommand(command), env: accountEnv(getenv), model: access.Config.Get(settingModel), dir: access.Config.Get(settingDir)}
+	return probeTarget{base: child.SplitCommand(command, defaultCmd), env: accountEnv(getenv), model: access.Config.Get(settingModel), dir: access.Config.Get(settingDir)}
 }
 
 func (t probeTarget) statusReport(ctx context.Context) contracts.ProbeReport {
-	output, err := runBounded(ctx, append(slices.Clone(t.base), "models"), "", t.env)
+	output, err := child.Command{Argv: append(slices.Clone(t.base), "models"), Env: t.env}.Capture(ctx, "", child.CaptureLimit)
 	if err != nil {
 		return failureReport(ctx, err)
 	}
-	if output.stdout.exceeded {
+	if output.IsStdoutCut {
 		return unreachableReport(contracts.HealthDown, reasonOutputTooLarge)
 	}
-	switch parseLoginState(output.stdout.data.String()) {
+	switch parseLoginState(output.Stdout) {
 	case loginSession, loginAPIKey:
 		return connectedReport()
 	case loginNone:
@@ -95,26 +96,26 @@ func (t probeTarget) deepReport(ctx context.Context, signedIn contracts.ProbeRep
 	if t.model != "" {
 		argv = append(argv, "--model", t.model)
 	}
-	output, err := runBounded(ctx, argv, t.dir, t.env)
+	output, err := child.Command{Argv: argv, Dir: t.dir, Env: t.env}.Capture(ctx, "", child.CaptureLimit)
 	if err == nil && isAnsweredTurn(output) {
 		return signedIn
 	}
 	switch {
-	case output.mentions(notSignedInText), output.mentions(unauthorizedText):
+	case output.Mentions(notSignedInText), output.Mentions(unauthorizedText):
 		return contracts.ProbeReport{State: contracts.HealthDown, Detail: contracts.Notice{Code: contracts.CodeHealthCredentialsRefused}, Remedy: t.loginRemedy()}
-	case output.mentions(rateLimitText):
+	case output.Mentions(rateLimitText):
 		return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRateLimited}}
 	case err != nil:
 		return failureReport(ctx, err)
-	case output.stdout.exceeded:
+	case output.IsStdoutCut:
 		return unreachableReport(contracts.HealthDown, reasonOutputTooLarge)
 	}
 	return unreachableReport(contracts.HealthDown, reasonTurnFailed)
 }
 
-func isAnsweredTurn(output *boundedOutput) bool {
+func isAnsweredTurn(output child.Output) bool {
 	var answer deepAnswer
-	if output.stdout.exceeded || json.Unmarshal(output.stdout.data.Bytes(), &answer) != nil {
+	if output.IsStdoutCut || json.Unmarshal([]byte(output.Stdout), &answer) != nil {
 		return false
 	}
 	return answer.Type != eventError && answer.StopReason == stopEndTurn

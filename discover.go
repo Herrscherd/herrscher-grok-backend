@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -17,7 +18,7 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 	if access.Getenv != nil {
 		command = access.Getenv(envCmd)
 	}
-	base, env := baseCommand(command), accountEnv(access.Getenv)
+	base, env := child.SplitCommand(command, defaultCmd), accountEnv(access.Getenv)
 	signedOut, err := isSignedOut(ctx, base, env)
 	if err != nil {
 		return nil, err
@@ -29,9 +30,9 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 }
 
 func isSignedOut(ctx context.Context, base, env []string) (bool, error) {
-	output, err := runBounded(ctx, append(slices.Clone(base), "models"), "", env)
+	output, err := child.Command{Argv: append(slices.Clone(base), "models"), Env: env}.Capture(ctx, "", child.CaptureLimit)
 	if err != nil {
 		return false, fmt.Errorf("read the grok login: %w", errors.Join(err, ctx.Err()))
 	}
-	return parseLoginState(output.stdout.data.String()) == loginNone, nil
+	return parseLoginState(output.Stdout) == loginNone, nil
 }

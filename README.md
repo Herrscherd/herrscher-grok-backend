@@ -21,8 +21,8 @@ grok login
 herrscher plugin add github.com/Herrscherd/herrscher-grok-backend
 ```
 
-Building the module needs the Go toolchain go1.27.4: `go.mod` pins it with
-`toolchain go1.27.4` for the GO-2026-6859 advisory on `net/http`, and a `go`
+Building the module needs the Go toolchain go1.27.5: `go.mod` pins it with
+`toolchain go1.27.5` for the GO-2026-6859 advisory on `net/http`, and a `go`
 command older than that fetches it on first use.
 
 ## Configuration
@@ -151,13 +151,18 @@ login does not lose the conversation.
 
 ### Process
 
-Each turn child starts in its own process group (`Setpgid`, in `process_unix.go`).
+The life of a turn child belongs to the package
+[`child`](https://pkg.go.dev/github.com/Herrscherd/herrscher-backend-kit/child) of
+herrscher-backend-kit. Each child starts in its own process group (`Setpgid`).
 The group is killed with `SIGKILL` as soon as the direct child exits, and again
 when a turn stops early, so a background process the CLI leaves behind dies with
 the turn. A descendant that escaped the group and still holds stdout gets one
-second to finish, after which the read is cut short. Outside Unix the child and
-its descendants are killed as a tree with `taskkill /T /F`. stderr is discarded
-unless `Verbose` is set, and it is never folded into a returned error.
+second to finish, after which the read is cut short. On Windows the child and
+its descendants are killed as a tree with `taskkill /T /F` only when the turn is
+cut early (a cancelled context or a read error). After a turn that ends normally
+nothing is killed on Windows, so a background process started by a tool keeps
+running. stderr is discarded unless `Verbose` is set, and it is never folded into
+a returned error.
 
 ## Health
 

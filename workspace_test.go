@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/workspace"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -33,10 +34,10 @@ const hostApprovalHook = `{
   }
 }`
 
-func prepareInto(t *testing.T, dir string, workspace contracts.Workspace) error {
+func prepareInto(t *testing.T, dir string, session contracts.Workspace) error {
 	t.Helper()
-	workspace.Dir = dir
-	return workspacePreparer{}.PrepareWorkspace(context.Background(), workspace)
+	session.Dir = dir
+	return workspacePreparer{}.PrepareWorkspace(context.Background(), session)
 }
 
 func mustRead(t *testing.T, path string) string {
@@ -145,7 +146,7 @@ func TestAgentsFileCarriesThePersonaAlone(t *testing.T) {
 	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
-	if got := mustRead(t, filepath.Join(dir, agentsFileRelative)); got != "Tu es Rho." {
+	if got := mustRead(t, filepath.Join(dir, workspace.AgentsFile)); got != "Tu es Rho." {
 		t.Fatalf("AGENTS.md = %q, want the persona alone", got)
 	}
 }
@@ -156,7 +157,7 @@ func TestAgentsFileAppendsTheUserNotes(t *testing.T) {
 	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho.", User: &notes}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
-	if got, want := mustRead(t, filepath.Join(dir, agentsFileRelative)), "Tu es Rho.\n\n# User\n\n"+notes; got != want {
+	if got, want := mustRead(t, filepath.Join(dir, workspace.AgentsFile)), "Tu es Rho.\n\n# User\n\n"+notes; got != want {
 		t.Fatalf("AGENTS.md = %q, want %q", got, want)
 	}
 }
@@ -185,8 +186,8 @@ func TestHookFileLinkedInsideTheWorkspaceIsRefused(t *testing.T) {
 	if err := os.Symlink("../../elsewhere.json", filepath.Join(dir, hookFileRelative)); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{approvalHook(true)}}); !errors.Is(err, ErrWorkspacePath) {
-		t.Fatalf("err = %v, want ErrWorkspacePath for a link inside the workspace", err)
+	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{approvalHook(true)}}); !errors.Is(err, workspace.ErrNotRegular) {
+		t.Fatalf("err = %v, want workspace.ErrNotRegular for a link inside the workspace", err)
 	}
 	if got := mustRead(t, target); got != "original" {
 		t.Fatalf("the file the link points to was overwritten: %q", got)
@@ -208,13 +209,13 @@ func TestGrokFolderLinkedOutOfTheWorkspaceIsRefused(t *testing.T) {
 
 func TestEmptyWorkspaceDirectoryIsRefused(t *testing.T) {
 	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{})
-	if !errors.Is(err, ErrWorkspaceDirEmpty) {
-		t.Fatalf("err = %v, want ErrWorkspaceDirEmpty", err)
+	if !errors.Is(err, workspace.ErrNoDirectory) {
+		t.Fatalf("err = %v, want workspace.ErrNoDirectory", err)
 	}
 }
 
 func TestOwnedPathsAreTheFilesThePreparerWrites(t *testing.T) {
-	want := []string{hookFileRelative, agentsFileRelative}
+	want := []string{hookFileRelative, workspace.AgentsFile}
 	if got := backendDeclaration().Owned.Worktree; !slices.Equal(got, want) {
 		t.Fatalf("Owned.Worktree = %v, want %v", got, want)
 	}

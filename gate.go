@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -152,16 +153,16 @@ func (h inspectedHook) isProjectGate() bool {
 	return h.Event == inspectEvent && h.Source.Type == inspectProject && h.Matcher == inspectMatchAll && strings.HasSuffix(h.Target, approveHookCommand)
 }
 
-func (g approvalGate) check(ctx context.Context, base []string, spec childSpec) error {
-	output, err := runBoundedWithin(ctx, append(slices.Clone(base), "inspect", "--json"), spec.dir, spec.env, maxInspectOutput)
+func (g approvalGate) check(ctx context.Context, base []string, turn child.Command) error {
+	output, err := child.Command{Argv: append(slices.Clone(base), "inspect", "--json"), Dir: turn.Dir, Env: turn.Env}.Capture(ctx, "", maxInspectOutput)
 	if err != nil {
 		return &GateError{Reason: GateInspectFailed, Cause: err}
 	}
-	if output.stdout.exceeded {
+	if output.IsStdoutCut {
 		return &GateError{Reason: GateInspectTooLarge, Cause: &OutputTooLargeError{Limit: maxInspectOutput}}
 	}
 	var inspected inspectListing
-	if err := json.Unmarshal(output.stdout.data.Bytes(), &inspected); err != nil {
+	if err := json.Unmarshal([]byte(output.Stdout), &inspected); err != nil {
 		return &GateError{Reason: GateInspectUnreadable, Cause: err}
 	}
 	if inspected.enforcesManagedHooksOnly() {

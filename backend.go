@@ -4,15 +4,14 @@ package grok
 import (
 	"bufio"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"slices"
-	"strings"
 	"sync"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
+	"github.com/Herrscherd/herrscher-backend-kit/prompt"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -41,17 +40,15 @@ const (
 func NewBackend(_ context.Context, config Config) (contracts.Backend, error) {
 	gate, gated := approvalGateFrom(os.Getenv)
 	return &streamResponder{
-		gate:        gate,
-		gated:       gated,
-		base:        baseCommand(config.Cmd),
-		model:       config.Model,
-		effort:      config.Effort,
-		dir:         config.Dir,
-		env:         config.Env,
-		stderr:      diagnosticsOutput(config),
-		drain:       drainPipe,
-		setDeadline: setReadDeadline,
-		session:     config.ResumeID,
+		gate:    gate,
+		gated:   gated,
+		base:    child.SplitCommand(config.Cmd, defaultCmd),
+		model:   config.Model,
+		effort:  config.Effort,
+		dir:     config.Dir,
+		env:     config.Env,
+		stderr:  diagnosticsOutput(config),
+		session: config.ResumeID,
 	}, nil
 }
 
@@ -63,68 +60,57 @@ func diagnosticsOutput(config Config) io.Writer {
 }
 
 type streamResponder struct {
-	base        []string
-	model       string
-	effort      string
-	dir         string
-	env         map[string]string
-	gate        approvalGate
-	gated       bool
-	stderr      io.Writer
-	drain       func(io.Reader) error
-	setDeadline stdoutDeadline
-	turns       sync.Mutex
-	mu          sync.Mutex
-	session     string
+	base    []string
+	model   string
+	effort  string
+	dir     string
+	env     map[string]string
+	gate    approvalGate
+	gated   bool
+	stderr  io.Writer
+	turns   sync.Mutex
+	mu      sync.Mutex
+	session string
 }
 
 var _ contracts.ResumeAware = (*streamResponder)(nil)
 
-func (r *streamResponder) Respond(ctx context.Context, prompt contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (r *streamResponder) Respond(ctx context.Context, message contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
 	r.turns.Lock()
 	defer r.turns.Unlock()
 	resume := r.ResumeToken()
-	turn, err := r.runTurn(ctx, prompt, resume, onEvent)
+	turn, err := r.runTurn(ctx, message, resume, onEvent)
 	if resume != "" && turn.isResumeRefused() {
 		r.dropSession(resume)
 		emit(onEvent, contracts.BackendEvent{Kind: contracts.BackendKindNotice, Notice: &contracts.Notice{Code: contracts.CodeResumeLost}})
-		turn, err = r.runTurn(ctx, prompt, "", onEvent)
+		turn, err = r.runTurn(ctx, message, "", onEvent)
 	}
 	r.setSession(turn.SessionID)
 	return turn.Text, err
 }
 
-func (r *streamResponder) runTurn(ctx context.Context, prompt contracts.Prompt, resume string, onEvent func(contracts.BackendEvent)) (turnResult, error) {
-	runCtx, stop := context.WithCancel(ctx)
-	defer stop()
-	spec := childSpec{
-		argv:   turnArgv(r.base, turnFlags{model: r.model, effort: r.effort, resume: resume}),
-		dir:    r.dir,
-		env:    childEnv(contracts.MergeEnv(os.Environ(), r.env)),
-		stderr: r.stderr,
+func (r *streamResponder) runTurn(ctx context.Context, message contracts.Prompt, resume string, onEvent func(contracts.BackendEvent)) (turnResult, error) {
+	command := child.Command{
+		Argv: turnArgv(r.base, turnFlags{model: r.model, effort: r.effort, resume: resume}),
+		Dir:  r.dir,
+		Env:  childEnv(contracts.MergeEnv(os.Environ(), r.env)),
 	}
 	if r.gated {
-		if err := r.gate.check(runCtx, r.base, spec); err != nil {
+		if err := r.gate.check(ctx, r.base, command); err != nil {
 			return turnResult{}, err
 		}
 	}
-	proc, err := startTurn(runCtx, spec, turnInput(prompt), r.setDeadline)
+	run, err := command.Start(ctx, turnInput(message), r.stderr)
 	if err != nil {
 		return turnResult{}, fmt.Errorf("grok start: %w", err)
 	}
-	turn, readErr := readOutput(proc, stop, func(out io.Reader) (turnResult, error) {
+	defer run.Stop()
+	turn, readErr := child.Read(run, func(out io.Reader) (turnResult, error) {
 		return readTurn(bufio.NewReader(out), onEvent)
 	})
-	drainErr := r.drainOutput(proc, stop)
-	waitErr := errors.Join(proc.wait(), proc.closeStdout())
+	drainErr := run.Drain()
+	waitErr := run.Wait()
 	return turn, streamOutcome(turn, readErr, drainErr, waitErr)
-}
-
-func (r *streamResponder) drainOutput(proc *turnProcess, stop context.CancelFunc) error {
-	_, err := readOutput(proc, stop, func(pipe io.Reader) (struct{}, error) {
-		return struct{}{}, r.drain(pipe)
-	})
-	return ignoreOwnCut(err)
 }
 
 func streamOutcome(turn turnResult, readErr, drainErr, waitErr error) error {
@@ -187,36 +173,12 @@ func (e *TurnFailedError) Error() string {
 	return errorExitMessage + ": " + e.Message
 }
 
-func turnInput(p contracts.Prompt) string {
-	return withContext(p.Context, withAttachments(p.Content, p.Attachments))
-}
-
-type childSpec struct {
-	argv   []string
-	dir    string
-	env    []string
-	stderr io.Writer
-}
-
-func turnCommand(ctx context.Context, spec childSpec) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, spec.argv[0], spec.argv[1:]...)
-	configureChild(cmd)
-	cmd.Dir = spec.dir
-	cmd.Stderr = spec.stderr
-	cmd.Env = spec.env
-	return cmd
+func turnInput(message contracts.Prompt) string {
+	return prompt.WithMemory(message.Context, prompt.WithAttachments(message.Content, prompt.AttachedImage, message.Attachments))
 }
 
 func childEnv(parent []string) []string {
 	return contracts.MergeEnv(parent, map[string]string{envFolderTrust: folderTrustOff})
-}
-
-func baseCommand(cmd string) []string {
-	fields := strings.Fields(cmd)
-	if len(fields) == 0 {
-		return []string{defaultCmd}
-	}
-	return fields
 }
 
 type turnFlags struct {
