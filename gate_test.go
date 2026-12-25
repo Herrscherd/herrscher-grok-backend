@@ -21,10 +21,15 @@ type gatedFake struct {
 
 func gatedStub(t *testing.T, hooks string) gatedFake {
 	t.Helper()
+	return gatedStubPrinting(t, `{"hooks":`+hooks+`}`)
+}
+
+func gatedStubPrinting(t *testing.T, inspected string) gatedFake {
+	t.Helper()
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "turn-ran")
 	listing := filepath.Join(dir, "inspect.json")
-	if err := os.WriteFile(listing, []byte(`{"hooks":`+hooks+`}`), 0o600); err != nil {
+	if err := os.WriteFile(listing, []byte(inspected), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	stub := writeStubScript(t, `if [ "$1" = inspect ]; then cat '`+listing+`'; exit 0; fi
@@ -110,6 +115,35 @@ func TestTheGateReadsAnInspectListingPastTheProbeBound(t *testing.T) {
 	fake := gatedStub(t, "["+filler+","+hooks[1:])
 	if turn := respond(t, newStubBackend(t, Config{Cmd: fake.stub}), "hi"); turn.err != nil || !fileExists(fake.marker) {
 		t.Fatalf("err = %v, want a listing over %d bytes read whole", turn.err, child.CaptureLimit)
+	}
+}
+
+func paddedListing(t *testing.T, size int) string {
+	t.Helper()
+	loaded := `{"hooks":` + projectHook(t, gatedCommand, false) + `}`
+	return loaded + strings.Repeat(" ", size-len(loaded))
+}
+
+func TestTheGateReadsAnInspectListingUpToItsOwnBound(t *testing.T) {
+	gateEnv(t, "strict")
+	fake := gatedStubPrinting(t, paddedListing(t, maxInspectOutput))
+	if turn := respond(t, newStubBackend(t, Config{Cmd: fake.stub}), "hi"); turn.err != nil || !fileExists(fake.marker) {
+		t.Fatalf("err = %v, want a listing of %d bytes read whole", turn.err, maxInspectOutput)
+	}
+}
+
+func TestAGatedTurnIsRefusedWhenTheInspectListingPassesTheBound(t *testing.T) {
+	gateEnv(t, "strict")
+	fake := gatedStubPrinting(t, paddedListing(t, maxInspectOutput+1))
+	turn := respond(t, newStubBackend(t, Config{Cmd: fake.stub}), "hi")
+	if refused, isRefused := errors.AsType[*GateError](turn.err); !isRefused || refused.Reason != GateInspectTooLarge {
+		t.Fatalf("err = %v, want a gate refusal for %s", turn.err, GateInspectTooLarge)
+	}
+	if tooLarge, isTooLarge := errors.AsType[*OutputTooLargeError](turn.err); !isTooLarge || tooLarge.Limit != maxInspectOutput {
+		t.Fatalf("err = %v, want it to name the bound of %d bytes", turn.err, maxInspectOutput)
+	}
+	if fileExists(fake.marker) {
+		t.Fatal("the turn ran on a listing the gate did not read whole")
 	}
 }
 
