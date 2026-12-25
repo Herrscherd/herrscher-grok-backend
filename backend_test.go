@@ -2,7 +2,9 @@ package grok
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -326,4 +328,54 @@ func TestTurnRunsInTheConfiguredDirectory(t *testing.T) {
 		t.Fatal(turn.err)
 	}
 	assertRanIn(t, dir)
+}
+
+func TestAnAnsweredTurnOfACLIThatFailsIsAFailure(t *testing.T) {
+	stub := writeStubScript(t, `cat > /dev/null
+printf '{"type":"end","stopReason":"end_turn","sessionId":"s"}\n'
+exit 3`)
+	turn := respond(t, newStubBackend(t, Config{Cmd: stub}), "hi")
+	if exit, isExit := errors.AsType[*exec.ExitError](turn.err); !isExit || exit.ExitCode() != 3 {
+		t.Fatalf("err = %v, want the exit code 3", turn.err)
+	}
+}
+
+func TestOnlyAVerboseTurnShowsTheErrorsOfTheCLI(t *testing.T) {
+	stub := writeStubScript(t, `cat > /dev/null
+echo diagnostic >&2
+printf '{"type":"end","stopReason":"end_turn","sessionId":"s"}\n'`)
+	for isVerbose, want := range map[bool]string{true: "diagnostic\n", false: ""} {
+		if shown := hostErrorsOf(t, Config{Cmd: stub, Verbose: isVerbose}); shown != want {
+			t.Errorf("verbose %t: the host shows %q, want %q", isVerbose, shown, want)
+		}
+	}
+}
+
+func hostErrorsOf(t *testing.T, config Config) string {
+	t.Helper()
+	shown, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostStderr := os.Stderr
+	os.Stderr = shown
+	backend := newStubBackend(t, config)
+	os.Stderr = hostStderr
+	turn := respond(t, backend, "hi")
+	if err := errors.Join(turn.err, shown.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return readFile(t, shown.Name())
+}
+
+func TestRespondReadsALineBelowItsCap(t *testing.T) {
+	const size = maxStreamLine - 1024
+	stub := writeStubScript(t, fmt.Sprintf(`cat > /dev/null
+printf '{"type":"text","data":"'
+head -c %d /dev/zero | tr '\0' 'x'
+printf '"}\n{"type":"end","stopReason":"end_turn","sessionId":"s"}\n'`, size))
+	turn := respond(t, newStubBackend(t, Config{Cmd: stub}), "hi")
+	if turn.err != nil || len(turn.text) != size {
+		t.Fatalf("text of %d bytes, err = %v, want %d bytes", len(turn.text), turn.err, size)
+	}
 }

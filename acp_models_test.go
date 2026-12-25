@@ -89,3 +89,14 @@ func TestDiscoverRunsNothingUnderAGatewayOnlyHost(t *testing.T) {
 		t.Fatalf("gateway only = %v, %v; want nothing without running the CLI", specs, err)
 	}
 }
+
+func TestDiscoverAsksTheAgentInTheEnvironmentOfTheAccount(t *testing.T) {
+	record := filepath.Join(t.TempDir(), "home")
+	stub := fakeGrok(t, signedInListing, recordHome(record)+`
+read -r request
+printf '%s\n' '`+agentAnswer+`'`)
+	if _, err := discover(t.Context(), contracts.DiscoveryAccess{Getenv: accountEnvWith(stub)}); err != nil {
+		t.Fatal(err)
+	}
+	assertAccountHome(t, record)
+}

@@ -2,12 +2,14 @@ package grok
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -135,4 +137,58 @@ func TestDeepProbeRunsItsTurnInTheConfiguredDirectory(t *testing.T) {
 		t.Fatalf("report = %+v, want ok", report)
 	}
 	assertRanIn(t, dir)
+}
+
+const accountHome = "/account/home"
+
+func recordHome(path string) string {
+	return `printf '%s' "$GROK_HOME" > '` + path + `'`
+}
+
+func assertAccountHome(t *testing.T, record string) {
+	t.Helper()
+	if home := readFile(t, record); home != accountHome {
+		t.Fatalf("the CLI ran with GROK_HOME = %q, want %q", home, accountHome)
+	}
+}
+
+func accountEnvWith(command string) func(string) string {
+	return func(name string) string {
+		if name == envGrokHome {
+			return accountHome
+		}
+		return envWith(command)(name)
+	}
+}
+
+func TestProbeAsksTheCLIInTheEnvironmentOfTheAccount(t *testing.T) {
+	dir := t.TempDir()
+	listed, answered := filepath.Join(dir, "listed"), filepath.Join(dir, "answered")
+	stub := writeStubScript(t, `if [ "$1" = models ]; then `+recordHome(listed)+`; printf '%s' '`+signedInListing+`'; exit 0; fi
+`+recordHome(answered)+`; printf '%s' '`+answeredTurn+`'`)
+	report := probe(t.Context(), contracts.ProbeAccess{Getenv: accountEnvWith(stub), Deep: true})
+	if report.State != contracts.HealthOK {
+		t.Fatalf("report = %+v, want ok", report)
+	}
+	assertAccountHome(t, listed)
+	assertAccountHome(t, answered)
+}
+
+func TestProbeReadsTheListingUpToTheCaptureLimit(t *testing.T) {
+	tests := []struct {
+		name  string
+		noise int
+		want  contracts.HealthState
+	}{
+		{name: "below", noise: child.CaptureLimit - len(signedInListing) - 1, want: contracts.HealthOK},
+		{name: "above", noise: child.CaptureLimit, want: contracts.HealthDown},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			stub := writeStubScript(t, fmt.Sprintf("head -c %d /dev/zero | tr '\\0' 'x'\nprintf '\\n%%s' '%s'", test.noise, signedInListing))
+			if report := runProbe(t, stub, false); report.State != test.want {
+				t.Fatalf("report = %+v, want %v", report, test.want)
+			}
+		})
+	}
 }

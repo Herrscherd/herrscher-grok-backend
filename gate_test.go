@@ -136,3 +136,14 @@ func TestTheHooksAreInspectedInTheWorkingDirectoryOfTheTurn(t *testing.T) {
 	}
 	assertRanIn(t, dir)
 }
+
+func TestTheHooksAreInspectedInTheEnvironmentOfTheTurn(t *testing.T) {
+	gateEnv(t, "ask")
+	record := filepath.Join(t.TempDir(), "home")
+	stub := writeStubScript(t, recordHome(record)+"\nexit 1")
+	config := Config{Cmd: stub, Env: map[string]string{envGrokHome: accountHome}}
+	if turn := respond(t, newStubBackend(t, config), "hi"); !errors.Is(turn.err, ErrGateNotLoaded) {
+		t.Fatalf("err = %v, want the failed inspection", turn.err)
+	}
+	assertAccountHome(t, record)
+}

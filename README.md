@@ -158,8 +158,11 @@ The group is killed with `SIGKILL` as soon as the direct child exits, and again
 when a turn stops early, so a background process the CLI leaves behind dies with
 the turn. A descendant that escaped the group and still holds stdout gets one
 second to finish, after which the read is cut short. On Windows the child and
-its descendants are killed as a tree with `taskkill /T /F`. stderr is discarded
-unless `Verbose` is set, and it is never folded into a returned error.
+its descendants are killed as a tree with `taskkill /T /F` only when the turn is
+cut early (a cancelled context or a read error). After a turn that ends normally
+nothing is killed on Windows, so a background process started by a tool keeps
+running. stderr is discarded unless `Verbose` is set, and it is never folded into
+a returned error.
 
 ## Health
 
