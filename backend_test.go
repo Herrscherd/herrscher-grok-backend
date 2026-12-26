@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -122,7 +123,7 @@ func assertCapturedToolCalls(t *testing.T, events []contracts.BackendEvent) {
 		{ID: "call-86fdd2f8-5b63-440a-878d-857f0ba106ab-2", Tool: "run_terminal_command", Detail: "echo done", State: contracts.ToolCallStarted},
 		{ID: "call-86fdd2f8-5b63-440a-878d-857f0ba106ab-2", Tool: "run_terminal_command", State: contracts.ToolCallSucceeded},
 	}
-	if !slices.Equal(calls, want) {
+	if !reflect.DeepEqual(calls, want) {
 		t.Fatalf("tool calls = %+v\nwant %+v", calls, want)
 	}
 }
