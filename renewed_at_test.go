@@ -11,11 +11,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func homeWithLogin(t *testing.T) (string, string) {
+func homeWithLogin(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	writeHomeFile(t, home, loginFile, validLogin)
-	return home, filepath.Join(home, loginFile)
+	return home
 }
 
 func limitsAtHome(t *testing.T, home, body string) (contracts.LimitReport, error) {
@@ -36,9 +36,9 @@ func limitsAtHome(t *testing.T, home, body string) (contracts.LimitReport, error
 }
 
 func TestRenewedAtIsTheLoginFileModificationTime(t *testing.T) {
-	home, loginPath := homeWithLogin(t)
+	home := homeWithLogin(t)
 	renewed := testNow().Add(-3 * time.Hour)
-	if err := os.Chtimes(loginPath, renewed, renewed); err != nil {
+	if err := os.Chtimes(filepath.Join(home, loginFile), renewed, renewed); err != nil {
 		t.Fatal(err)
 	}
 	report, err := limitsAtHome(t, home, weeklyBilling)
@@ -51,10 +51,10 @@ func TestRenewedAtIsTheLoginFileModificationTime(t *testing.T) {
 }
 
 func TestRenewedAtIsSetWhenOnlyThePlanIsKnown(t *testing.T) {
-	home, loginPath := homeWithLogin(t)
+	home := homeWithLogin(t)
 	writeHomeFile(t, home, settingsCacheFile, settingsLite)
 	renewed := testNow().Add(-3 * time.Hour)
-	if err := os.Chtimes(loginPath, renewed, renewed); err != nil {
+	if err := os.Chtimes(filepath.Join(home, loginFile), renewed, renewed); err != nil {
 		t.Fatal(err)
 	}
 	report, err := limitsAtHome(t, home, emptyBilling)
