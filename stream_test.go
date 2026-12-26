@@ -3,7 +3,6 @@ package grok
 import (
 	"bufio"
 	"fmt"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -74,7 +73,7 @@ func TestToolCallFailuresReadTheirReason(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			events, _ := readTurnEvents(t, startLine("c", "run_terminal_command", `{"command":"true"}`), test.update, endLine)
-			if calls := finishedCalls(events); !reflect.DeepEqual(calls, []contracts.ToolCall{test.want}) {
+			if calls := finishedCalls(events); encoded(t, calls) != encoded(t, []contracts.ToolCall{test.want}) {
 				t.Fatalf("finished calls = %+v, want %+v", calls, test.want)
 			}
 		})
