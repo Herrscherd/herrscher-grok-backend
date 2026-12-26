@@ -22,7 +22,8 @@ const (
 
 func fakeGrok(t *testing.T, listing, turn string) string {
 	t.Helper()
-	return writeStubScript(t, `if [ "$1" = models ]; then printf '%s' '`+listing+`'; exit 0; fi
+	return writeStubScript(t, `if [ "$1" = --version ]; then exit 0; fi
+if [ "$1" = models ]; then printf '%s' '`+listing+`'; exit 0; fi
 `+turn)
 }
 
