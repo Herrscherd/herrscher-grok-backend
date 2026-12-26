@@ -16,6 +16,7 @@ const (
 	statusCompleted = "completed"
 	statusFailed    = "failed"
 	rawOutputBash   = "Bash"
+	shellToolName   = "run_terminal_command"
 	reasonFailed    = "failed"
 	reasonTimeout   = "timeout"
 )
@@ -35,7 +36,7 @@ func (t *toolCallTracker) start(event *grokEvent, forward func(contracts.Backend
 		started.Detail = toolCallSummary(event.RawInput)
 	}
 	if started.Tool != "" && t.Begin(event.ToolCallID, started.Tool) {
-		started.ToolCall = &contracts.ToolCall{ID: event.ToolCallID, Tool: started.Tool, Detail: started.Detail, State: contracts.ToolCallStarted}
+		started.ToolCall = &contracts.ToolCall{ID: event.ToolCallID, Tool: started.Tool, Detail: started.Detail, Command: shellCommand(event), State: contracts.ToolCallStarted}
 	}
 	forward(started)
 	if started.ToolCall != nil {
@@ -53,6 +54,17 @@ func (t *toolCallTracker) update(event *grokEvent, forward func(contracts.Backen
 	}
 	outcome := toolCallOutcome(event)
 	forward(contracts.BackendEvent{Kind: contracts.BackendKindToolDone, ToolCall: &contracts.ToolCall{ID: event.ToolCallID, Tool: tool, State: outcome.state, Error: outcome.reason}})
+}
+
+func shellCommand(event *grokEvent) string {
+	if event.ToolName != shellToolName {
+		return ""
+	}
+	var command string
+	if json.Unmarshal(event.RawInput["command"], &command) != nil {
+		return ""
+	}
+	return command
 }
 
 func isBoundedName(name string) bool {

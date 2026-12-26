@@ -116,10 +116,10 @@ func assertCapturedToolCalls(t *testing.T, events []contracts.BackendEvent) {
 	}
 	want := []contracts.ToolCall{
 		{ID: "call-04fad4da-13c2-40ff-b2e6-1c0a750ee3e7-0", Tool: "read_file", Detail: "/work/a.txt", State: contracts.ToolCallStarted},
-		{ID: "call-04fad4da-13c2-40ff-b2e6-1c0a750ee3e7-1", Tool: "run_terminal_command", Detail: "ls -la && false", State: contracts.ToolCallStarted},
+		{ID: "call-04fad4da-13c2-40ff-b2e6-1c0a750ee3e7-1", Tool: "run_terminal_command", Detail: "ls -la && false", Command: "ls -la && false", State: contracts.ToolCallStarted},
 		{ID: "call-04fad4da-13c2-40ff-b2e6-1c0a750ee3e7-0", Tool: "read_file", State: contracts.ToolCallSucceeded},
 		{ID: "call-04fad4da-13c2-40ff-b2e6-1c0a750ee3e7-1", Tool: "run_terminal_command", State: contracts.ToolCallFailed, Error: "exit code 1"},
-		{ID: "call-86fdd2f8-5b63-440a-878d-857f0ba106ab-2", Tool: "run_terminal_command", Detail: "echo done", State: contracts.ToolCallStarted},
+		{ID: "call-86fdd2f8-5b63-440a-878d-857f0ba106ab-2", Tool: "run_terminal_command", Detail: "echo done", Command: "echo done", State: contracts.ToolCallStarted},
 		{ID: "call-86fdd2f8-5b63-440a-878d-857f0ba106ab-2", Tool: "run_terminal_command", State: contracts.ToolCallSucceeded},
 	}
 	if encoded(t, calls) != encoded(t, want) {
