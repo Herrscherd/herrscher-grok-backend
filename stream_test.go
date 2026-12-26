@@ -150,6 +150,51 @@ func TestToolSummaryIsTheFirstLineOfItsKey(t *testing.T) {
 	}
 }
 
+func TestShellStartCarriesItsWholeMultilineCommand(t *testing.T) {
+	const command = "set -e\ngo test ./...\ngo vet ./..."
+	events, _ := readTurnEvents(t, startLine("c", "run_terminal_command", `{"description":"ignored","command":"set -e\ngo test ./...\ngo vet ./..."}`), endLine)
+	started := eventsOfKind(events, contracts.BackendKindTool)
+	if len(started) != 1 || started[0].ToolCall == nil {
+		t.Fatalf("starts = %+v, want one started call", started)
+	}
+	if got := started[0].ToolCall.Command; got != command {
+		t.Fatalf("command = %q, want the whole command %q", got, command)
+	}
+}
+
+func TestNonShellStartCarriesNoCommand(t *testing.T) {
+	events, _ := readTurnEvents(t, startLine("c", "read_file", `{"path":"a.go","command":"rm -rf /"}`), endLine)
+	started := eventsOfKind(events, contracts.BackendKindTool)
+	if len(started) != 1 || started[0].ToolCall == nil {
+		t.Fatalf("starts = %+v, want one started call", started)
+	}
+	if got := started[0].ToolCall.Command; got != "" {
+		t.Fatalf("command = %q, want none for a non-shell tool", got)
+	}
+}
+
+func TestShellStartWithNonTextCommandKeepsTheCall(t *testing.T) {
+	events, _ := readTurnEvents(t, startLine("c", "run_terminal_command", `{"command":42}`), endLine)
+	started := eventsOfKind(events, contracts.BackendKindTool)
+	if len(started) != 1 || started[0].ToolCall == nil {
+		t.Fatalf("starts = %+v, want one started call", started)
+	}
+	if got := started[0].ToolCall.Command; got != "" {
+		t.Fatalf("command = %q, want none for a non-text command", got)
+	}
+}
+
+func TestShellFinishCarriesNoCommand(t *testing.T) {
+	events, _ := readTurnEvents(t, startLine("c", "run_terminal_command", `{"command":"go test ./..."}`), `{"type":"tool_call_update","toolCallId":"c","status":"completed"}`, endLine)
+	done := eventsOfKind(events, contracts.BackendKindToolDone)
+	if len(done) != 1 || done[0].ToolCall == nil {
+		t.Fatalf("finishes = %+v, want one finished call", done)
+	}
+	if got := done[0].ToolCall.Command; got != "" {
+		t.Fatalf("finished command = %q, want none", got)
+	}
+}
+
 func TestPlanEntriesBecomeTodos(t *testing.T) {
 	turn := respond(t, newStubBackend(t, Config{Cmd: replayStub(t, "todos.jsonl", "0")}), "hi")
 	if turn.err != nil {
