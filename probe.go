@@ -3,14 +3,12 @@ package grok
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"os"
-	"os/exec"
 	"slices"
 	"time"
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
+	"github.com/Herrscherd/herrscher-backend-kit/health"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -19,10 +17,6 @@ const (
 	notSignedInText        = "not signed in"
 	unauthorizedText       = "unauthorized"
 	rateLimitText          = "rate limit"
-	reasonTimeout          = "timeout"
-	reasonCanceled         = "canceled"
-	reasonCommandNotFound  = "command not found"
-	reasonCommandFailed    = "command failed"
 	reasonOutputTooLarge   = "output too large"
 	reasonUnreadableStatus = "unreadable status"
 	reasonTurnFailed       = "turn failed"
@@ -62,23 +56,19 @@ func probeTargetOf(access contracts.ProbeAccess) probeTarget {
 func (t probeTarget) statusReport(ctx context.Context) contracts.ProbeReport {
 	output, err := child.Command{Argv: append(slices.Clone(t.base), "models"), Env: t.env}.Capture(ctx, "", child.CaptureLimit)
 	if err != nil {
-		return failureReport(ctx, err)
+		return health.CommandFailure(ctx, err)
 	}
 	if output.IsStdoutCut {
-		return unreachableReport(contracts.HealthDown, reasonOutputTooLarge)
+		return health.Unreachable(contracts.HealthDown, reasonOutputTooLarge)
 	}
 	switch parseLoginState(output.Stdout) {
 	case loginSession, loginAPIKey:
-		return connectedReport()
+		return health.Connected()
 	case loginNone:
 		return contracts.ProbeReport{State: contracts.HealthOff, Detail: contracts.Notice{Code: contracts.CodeHealthNotLoggedIn}, Remedy: t.loginRemedy()}
 	case loginUnknown:
 	}
-	return unreachableReport(contracts.HealthDown, reasonUnreadableStatus)
-}
-
-func connectedReport() contracts.ProbeReport {
-	return contracts.ProbeReport{State: contracts.HealthOK, Detail: contracts.Notice{Code: contracts.CodeHealthConnected}}
+	return health.Unreachable(contracts.HealthDown, reasonUnreadableStatus)
 }
 
 type deepAnswer struct {
@@ -89,7 +79,7 @@ type deepAnswer struct {
 func (t probeTarget) deepReport(ctx context.Context, signedIn contracts.ProbeReport) contracts.ProbeReport {
 	if t.dir != "" {
 		if _, err := os.Stat(t.dir); err != nil {
-			return unreachableReport(contracts.HealthDown, reasonDirMissing)
+			return health.Unreachable(contracts.HealthDown, reasonDirMissing)
 		}
 	}
 	argv := append(slices.Clone(t.base), "-p", deepProbePrompt, "--output-format", "json", "--no-auto-update", "--max-turns", "1")
@@ -106,11 +96,11 @@ func (t probeTarget) deepReport(ctx context.Context, signedIn contracts.ProbeRep
 	case output.Mentions(rateLimitText):
 		return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRateLimited}}
 	case err != nil:
-		return failureReport(ctx, err)
+		return health.CommandFailure(ctx, err)
 	case output.IsStdoutCut:
-		return unreachableReport(contracts.HealthDown, reasonOutputTooLarge)
+		return health.Unreachable(contracts.HealthDown, reasonOutputTooLarge)
 	}
-	return unreachableReport(contracts.HealthDown, reasonTurnFailed)
+	return health.Unreachable(contracts.HealthDown, reasonTurnFailed)
 }
 
 func isAnsweredTurn(output child.Output) bool {
@@ -119,28 +109,6 @@ func isAnsweredTurn(output child.Output) bool {
 		return false
 	}
 	return answer.Type != eventError && answer.StopReason == stopEndTurn
-}
-
-func failureReport(ctx context.Context, err error) contracts.ProbeReport {
-	switch {
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return unreachableReport(contracts.HealthDegraded, reasonTimeout)
-	case ctx.Err() != nil:
-		return unreachableReport(contracts.HealthDegraded, reasonCanceled)
-	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
-		return unreachableReport(contracts.HealthOff, reasonCommandNotFound)
-	}
-	if exited, isExit := errors.AsType[*exec.ExitError](err); isExit {
-		return unreachableReport(contracts.HealthDown, exited.String())
-	}
-	return unreachableReport(contracts.HealthDown, reasonCommandFailed)
-}
-
-func unreachableReport(state contracts.HealthState, reason string) contracts.ProbeReport {
-	return contracts.ProbeReport{
-		State:  state,
-		Detail: contracts.Notice{Code: contracts.CodeHealthUnreachable, Args: []contracts.Arg{contracts.Text("Reason", reason)}},
-	}
 }
 
 func (t probeTarget) loginRemedy() contracts.Notice {

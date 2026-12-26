@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
@@ -14,18 +13,17 @@ import (
 )
 
 const (
-	hookFileRelative    = ".grok/hooks/herrscher-approve.json"
-	hooksKey            = "hooks"
-	matcherKey          = "matcher"
-	typeKey             = "type"
-	commandKey          = "command"
-	commandType         = "command"
-	timeoutKey          = "timeout"
-	failClosedKey       = "failClosed"
-	hookMatchAll        = "*"
-	hookTimeoutSeconds  = 900
-	preToolUseEvent     = "PreToolUse"
-	shellSafeCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./-_"
+	hookFileRelative   = ".grok/hooks/herrscher-approve.json"
+	hooksKey           = "hooks"
+	matcherKey         = "matcher"
+	typeKey            = "type"
+	commandKey         = "command"
+	commandType        = "command"
+	timeoutKey         = "timeout"
+	failClosedKey      = "failClosed"
+	hookMatchAll       = "*"
+	hookTimeoutSeconds = 900
+	preToolUseEvent    = "PreToolUse"
 )
 
 var (
@@ -67,7 +65,7 @@ func renderHookFile(hooks []contracts.Hook) ([]byte, error) {
 func hookGroup(hook contracts.Hook) map[string]any {
 	handler := map[string]any{
 		typeKey:    commandType,
-		commandKey: commandLine(hook.Command),
+		commandKey: workspace.ShellCommand(hook.Command),
 		timeoutKey: hookTimeout(hook),
 	}
 	if hook.FailClosed {
@@ -91,35 +89,4 @@ func checkHook(hook contracts.Hook) error {
 		return fmt.Errorf("%w: %s", ErrUnsupportedHook, hook.Event)
 	}
 	return nil
-}
-
-func commandLine(argv []string) string {
-	words := []string{quoteWord(argv[0])}
-	for _, word := range argv[1:] {
-		words = append(words, plainOrQuoted(word))
-	}
-	return strings.Join(words, " ")
-}
-
-func quoteWord(word string) string {
-	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
-}
-
-func plainOrQuoted(word string) string {
-	if isShellSafe(word) {
-		return word
-	}
-	return quoteWord(word)
-}
-
-func isShellSafe(word string) bool {
-	if word == "" {
-		return false
-	}
-	for index := range len(word) {
-		if !strings.ContainsRune(shellSafeCharacters, rune(word[index])) {
-			return false
-		}
-	}
-	return true
 }

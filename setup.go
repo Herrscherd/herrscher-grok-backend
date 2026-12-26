@@ -4,11 +4,8 @@ import (
 	"context"
 	"embed"
 	"errors"
-	"fmt"
-	"io/fs"
 	"net/http"
 	"os/exec"
-	"path"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -24,19 +21,6 @@ var errSetupSignedOut = errors.New("grok is not signed in")
 
 //go:embed setup
 var setupFiles embed.FS
-
-type setupCatalog struct{}
-
-func (setupCatalog) Open(name string) (fs.File, error) {
-	if !fs.ValidPath(name) {
-		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
-	}
-	file, err := setupFiles.Open(path.Join("setup", name))
-	if err != nil {
-		return nil, fmt.Errorf("setup catalog: %w", err)
-	}
-	return file, nil
-}
 
 func setupDeclaration() *contracts.SetupDeclaration {
 	return &contracts.SetupDeclaration{

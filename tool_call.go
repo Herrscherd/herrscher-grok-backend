@@ -2,27 +2,22 @@ package grok
 
 import (
 	"encoding/json"
-	"log/slog"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const (
-	maxOpenToolCalls = 256
-	maxSeenToolCalls = 4096
-	maxToolCallID    = 256
-	maxToolName      = 256
-	maxLineRunes     = 200
+	maxLineRunes = 200
 
 	statusCompleted = "completed"
 	statusFailed    = "failed"
 	rawOutputBash   = "Bash"
 	reasonFailed    = "failed"
-	boundMaxOpen    = "max_open"
-	boundMaxSeen    = "max_seen"
+	reasonTimeout   = "timeout"
 )
 
 func summaryKeys() []string {
@@ -30,10 +25,7 @@ func summaryKeys() []string {
 }
 
 type toolCallTracker struct {
-	open       map[string]string
-	seen       map[string]struct{}
-	warnedOpen bool
-	warnedSeen bool
+	toolcall.Tracker
 }
 
 func (t *toolCallTracker) start(event *grokEvent, forward func(contracts.BackendEvent)) {
@@ -42,7 +34,7 @@ func (t *toolCallTracker) start(event *grokEvent, forward func(contracts.Backend
 		started.Tool = event.ToolName
 		started.Detail = toolCallSummary(event.RawInput)
 	}
-	if started.Tool != "" && t.begin(event.ToolCallID, started.Tool) {
+	if started.Tool != "" && t.Begin(event.ToolCallID, started.Tool) {
 		started.ToolCall = &contracts.ToolCall{ID: event.ToolCallID, Tool: started.Tool, Detail: started.Detail, State: contracts.ToolCallStarted}
 	}
 	forward(started)
@@ -55,7 +47,7 @@ func (t *toolCallTracker) update(event *grokEvent, forward func(contracts.Backen
 	if event.Status != statusCompleted && event.Status != statusFailed {
 		return
 	}
-	tool, open := t.finish(event.ToolCallID)
+	tool, open := t.Finish(event.ToolCallID)
 	if !open {
 		return
 	}
@@ -63,48 +55,8 @@ func (t *toolCallTracker) update(event *grokEvent, forward func(contracts.Backen
 	forward(contracts.BackendEvent{Kind: contracts.BackendKindToolDone, ToolCall: &contracts.ToolCall{ID: event.ToolCallID, Tool: tool, State: outcome.state, Error: outcome.reason}})
 }
 
-func (t *toolCallTracker) begin(callID, tool string) bool {
-	if callID == "" || len(callID) > maxToolCallID {
-		return false
-	}
-	if _, isSeen := t.seen[callID]; isSeen {
-		return false
-	}
-	if len(t.seen) >= maxSeenToolCalls {
-		t.warnOnce(&t.warnedSeen, boundMaxSeen, maxSeenToolCalls)
-		return false
-	}
-	if t.seen == nil {
-		t.seen = make(map[string]struct{})
-		t.open = make(map[string]string)
-	}
-	t.seen[callID] = struct{}{}
-	if len(t.open) >= maxOpenToolCalls {
-		t.warnOnce(&t.warnedOpen, boundMaxOpen, maxOpenToolCalls)
-		return false
-	}
-	t.open[callID] = tool
-	return true
-}
-
-func (t *toolCallTracker) finish(callID string) (string, bool) {
-	tool, open := t.open[callID]
-	if open {
-		delete(t.open, callID)
-	}
-	return tool, open
-}
-
-func (*toolCallTracker) warnOnce(warned *bool, bound string, limit int) {
-	if *warned {
-		return
-	}
-	*warned = true
-	slog.Warn("grok tool call bound reached, later calls are not followed", "bound", bound, "limit", limit)
-}
-
 func isBoundedName(name string) bool {
-	return name != "" && len(name) <= maxToolName
+	return name != "" && len(name) <= toolcall.MaxNameBytes
 }
 
 func toolCallSummary(input map[string]json.RawMessage) string {
