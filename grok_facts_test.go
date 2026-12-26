@@ -8,9 +8,10 @@ import (
 
 func registeredGrokPlugin(t *testing.T) contracts.Plugin {
 	t.Helper()
-	for _, plugin := range contracts.Default.Plugins() {
-		if plugin.Manifest.Kind == grokName {
-			return plugin
+	plugins := contracts.Default.Plugins()
+	for index := range plugins {
+		if plugins[index].Manifest.Kind == grokName {
+			return plugins[index]
 		}
 	}
 	t.Fatalf("the grok plugin is not registered")
@@ -46,7 +47,8 @@ func TestGrokModelsCarryNoInventedText(t *testing.T) {
 	if len(specs) != 2 {
 		t.Fatalf("got %d models, want 2", len(specs))
 	}
-	for _, spec := range specs {
+	for index := range specs {
+		spec := specs[index]
 		if spec.Description != "" || spec.Role != "" {
 			t.Fatalf("%s: description %q, role %q; want none", spec.ID, spec.Description, spec.Role)
 		}
