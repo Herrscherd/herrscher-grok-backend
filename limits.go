@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"net/http"
 	"os"
@@ -85,7 +86,7 @@ func newLimitsClient() *http.Client {
 
 func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.Client, baseURL string, now time.Time) (contracts.LimitReport, error) {
 	home := grokHome(access.Getenv)
-	key, err := readLoginKey(home, now)
+	key, renewedAt, err := readLoginKey(home, now)
 	if err != nil {
 		return contracts.LimitReport{}, err
 	}
@@ -99,7 +100,7 @@ func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.
 	if err != nil {
 		return contracts.LimitReport{}, err
 	}
-	report := contracts.LimitReport{Plan: plan, Limits: found}
+	report := contracts.LimitReport{Plan: plan, Limits: found, RenewedAt: renewedAt}
 	if report.Plan == "" && len(report.Limits) == 0 {
 		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
 	}
@@ -128,23 +129,46 @@ func readHomeFile(home, name string) ([]byte, error) {
 	return data, nil
 }
 
-func readLoginKey(home string, now time.Time) (string, error) {
-	data, err := readHomeFile(home, loginFile)
+func readLoginFile(home string) ([]byte, time.Time, error) {
+	file, err := os.DirFS(home).Open(loginFile)
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("read grok home: %w", err)
+	}
+	defer closeLoginFile(file)
+	info, err := file.Stat()
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("read grok home: %w", err)
+	}
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("read grok home: %w", err)
+	}
+	return data, info.ModTime(), nil
+}
+
+func closeLoginFile(file fs.File) {
+	if err := file.Close(); err != nil {
+		slog.Warn("closing grok login file", "error", err)
+	}
+}
+
+func readLoginKey(home string, now time.Time) (string, time.Time, error) {
+	data, modTime, err := readLoginFile(home)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", contracts.ErrLimitsUnavailable
+		return "", time.Time{}, contracts.ErrLimitsUnavailable
 	}
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, err)
+		return "", time.Time{}, fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, err)
 	}
 	var entries map[string]loginEntry
 	if json.Unmarshal(data, &entries) != nil {
-		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errMalformedLogin)
+		return "", time.Time{}, fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errMalformedLogin)
 	}
 	key, ok := firstUsableLogin(entries, now)
 	if !ok {
-		return "", contracts.ErrLimitsUnavailable
+		return "", time.Time{}, contracts.ErrLimitsUnavailable
 	}
-	return key, nil
+	return key, modTime, nil
 }
 
 func firstUsableLogin(entries map[string]loginEntry, now time.Time) (string, bool) {

@@ -16,6 +16,7 @@ const (
 	grokUsageTone          = 0xe6e6e6
 	grokUsageOrder         = 3
 	grokSignedInPrefix     = "You are logged in with "
+	loginIssuer            = "x.ai"
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -23,6 +24,7 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		Login: contracts.LoginDeclaration{
 			Command: []string{defaultCmd, "login"},
 			Form:    contracts.LoginBrowser,
+			Issuer:  loginIssuer,
 		},
 		Status: []string{defaultCmd, "models"},
 		Home: contracts.HomeDeclaration{
