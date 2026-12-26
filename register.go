@@ -29,6 +29,8 @@ func init() {
 			Logo:        "grok",
 			Category:    contracts.CategoryBackend,
 			Status:      contracts.StatusLive,
+			Maker:       "xAI",
+			Access:      contracts.AccessBoth,
 			Config: []contracts.Setting{
 				{Key: settingCmd, Env: envCmd, Help: "base command to run Grok Build", Default: defaultCmd},
 				{Key: settingModel, Env: "GROK_MODEL", Help: "model override"},
