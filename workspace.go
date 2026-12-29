@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -35,7 +35,7 @@ var (
 
 type workspacePreparer struct{}
 
-func (workspacePreparer) PrepareWorkspace(_ context.Context, session contracts.Workspace) error {
+func (workspacePreparer) PrepareWorkspace(_ context.Context, session backend.Workspace) error {
 	return workspace.Prepare(session.Dir, func(root *os.Root) error {
 		hooks, err := renderHookFile(session.Hooks)
 		if err != nil {
@@ -51,7 +51,7 @@ func (workspacePreparer) PrepareWorkspace(_ context.Context, session contracts.W
 	})
 }
 
-func renderHookFile(hooks []contracts.Hook) ([]byte, error) {
+func renderHookFile(hooks []backend.Hook) ([]byte, error) {
 	groups := []map[string]any{}
 	for _, hook := range hooks {
 		if err := checkHook(hook); err != nil {
@@ -62,7 +62,7 @@ func renderHookFile(hooks []contracts.Hook) ([]byte, error) {
 	return json.MarshalIndent(map[string]any{hooksKey: map[string]any{preToolUseEvent: groups}}, "", "  ")
 }
 
-func hookGroup(hook contracts.Hook) map[string]any {
+func hookGroup(hook backend.Hook) map[string]any {
 	handler := map[string]any{
 		typeKey:    commandType,
 		commandKey: workspace.ShellCommand(hook.Command),
@@ -74,14 +74,14 @@ func hookGroup(hook contracts.Hook) map[string]any {
 	return map[string]any{matcherKey: hookMatchAll, hooksKey: []map[string]any{handler}}
 }
 
-func hookTimeout(hook contracts.Hook) int64 {
+func hookTimeout(hook backend.Hook) int64 {
 	if hook.Timeout <= 0 {
 		return hookTimeoutSeconds
 	}
 	return int64((hook.Timeout + time.Second - 1) / time.Second)
 }
 
-func checkHook(hook contracts.Hook) error {
+func checkHook(hook backend.Hook) error {
 	if hook.Event == "" || len(hook.Command) == 0 {
 		return ErrWorkspaceHook
 	}

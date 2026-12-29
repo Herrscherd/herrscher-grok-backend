@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const hostApprovalHook = `{
@@ -34,7 +34,7 @@ const hostApprovalHook = `{
   }
 }`
 
-func prepareInto(t *testing.T, dir string, session contracts.Workspace) error {
+func prepareInto(t *testing.T, dir string, session backend.Workspace) error {
 	t.Helper()
 	session.Dir = dir
 	return workspacePreparer{}.PrepareWorkspace(context.Background(), session)
@@ -59,13 +59,13 @@ func mustWrite(t *testing.T, path, content string) {
 	}
 }
 
-func approvalHook(failClosed bool) contracts.Hook {
-	return contracts.Hook{Event: "PreToolUse", Command: []string{"/opt/herrscher/bin/herrscher", "approve", "hook"}, FailClosed: failClosed}
+func approvalHook(failClosed bool) backend.Hook {
+	return backend.Hook{Event: "PreToolUse", Command: []string{"/opt/herrscher/bin/herrscher", "approve", "hook"}, FailClosed: failClosed}
 }
 
 func TestHookFileIsTheApprovalHookTheHostWrites(t *testing.T) {
 	dir := t.TempDir()
-	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{approvalHook(true)}}); err != nil {
+	if err := prepareInto(t, dir, backend.Workspace{Hooks: []backend.Hook{approvalHook(true)}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
 	if got := mustRead(t, filepath.Join(dir, hookFileRelative)); got != hostApprovalHook {
@@ -77,7 +77,7 @@ func TestHookFileCarriesTheTimeoutOfTheHook(t *testing.T) {
 	dir := t.TempDir()
 	hook := approvalHook(true)
 	hook.Timeout = 90 * time.Second
-	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{hook}}); err != nil {
+	if err := prepareInto(t, dir, backend.Workspace{Hooks: []backend.Hook{hook}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
 	want := strings.Replace(hostApprovalHook, `"timeout": 900`, `"timeout": 90`, 1)
@@ -88,7 +88,7 @@ func TestHookFileCarriesTheTimeoutOfTheHook(t *testing.T) {
 
 func TestFailClosedHookIsWrittenWithFailClosedTrue(t *testing.T) {
 	dir := t.TempDir()
-	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{approvalHook(true)}}); err != nil {
+	if err := prepareInto(t, dir, backend.Workspace{Hooks: []backend.Hook{approvalHook(true)}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
 	handler := firstHandler(t, mustRead(t, filepath.Join(dir, hookFileRelative)))
@@ -99,7 +99,7 @@ func TestFailClosedHookIsWrittenWithFailClosedTrue(t *testing.T) {
 
 func TestHookWithoutFailClosedOmitsTheFlag(t *testing.T) {
 	dir := t.TempDir()
-	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{approvalHook(false)}}); err != nil {
+	if err := prepareInto(t, dir, backend.Workspace{Hooks: []backend.Hook{approvalHook(false)}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
 	if _, present := firstHandler(t, mustRead(t, filepath.Join(dir, hookFileRelative)))["failClosed"]; present {
@@ -110,8 +110,8 @@ func TestHookWithoutFailClosedOmitsTheFlag(t *testing.T) {
 func TestHookOnAnEventTheFileCannotExpressIsRefused(t *testing.T) {
 	for _, failClosed := range []bool{true, false} {
 		dir := t.TempDir()
-		hook := contracts.Hook{Event: "Stop", Command: []string{"guard"}, FailClosed: failClosed}
-		err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{hook}})
+		hook := backend.Hook{Event: "Stop", Command: []string{"guard"}, FailClosed: failClosed}
+		err := prepareInto(t, dir, backend.Workspace{Hooks: []backend.Hook{hook}})
 		if !errors.Is(err, ErrUnsupportedHook) {
 			t.Fatalf("fail closed %v: err = %v, want ErrUnsupportedHook", failClosed, err)
 		}
@@ -122,8 +122,8 @@ func TestHookOnAnEventTheFileCannotExpressIsRefused(t *testing.T) {
 }
 
 func TestHookWithoutEventOrCommandIsRefused(t *testing.T) {
-	for _, hook := range []contracts.Hook{{Command: []string{"guard"}}, {Event: "PreToolUse"}} {
-		if err := prepareInto(t, t.TempDir(), contracts.Workspace{Hooks: []contracts.Hook{hook}}); !errors.Is(err, ErrWorkspaceHook) {
+	for _, hook := range []backend.Hook{{Command: []string{"guard"}}, {Event: "PreToolUse"}} {
+		if err := prepareInto(t, t.TempDir(), backend.Workspace{Hooks: []backend.Hook{hook}}); !errors.Is(err, ErrWorkspaceHook) {
 			t.Fatalf("hook %+v: err = %v, want ErrWorkspaceHook", hook, err)
 		}
 	}
@@ -143,7 +143,7 @@ func TestCommandWordsReadBackAsTheSameArgv(t *testing.T) {
 
 func TestAgentsFileCarriesThePersonaAlone(t *testing.T) {
 	dir := t.TempDir()
-	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}}); err != nil {
+	if err := prepareInto(t, dir, backend.Workspace{Instructions: backend.Instructions{Persona: "Tu es Rho."}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
 	if got := mustRead(t, filepath.Join(dir, workspace.AgentsFile)); got != "Tu es Rho." {
@@ -154,7 +154,7 @@ func TestAgentsFileCarriesThePersonaAlone(t *testing.T) {
 func TestAgentsFileAppendsTheUserNotes(t *testing.T) {
 	dir := t.TempDir()
 	notes := "Préfère le tutoiement."
-	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho.", User: &notes}}); err != nil {
+	if err := prepareInto(t, dir, backend.Workspace{Instructions: backend.Instructions{Persona: "Tu es Rho.", User: &notes}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
 	if got, want := mustRead(t, filepath.Join(dir, workspace.AgentsFile)), "Tu es Rho.\n\n# User\n\n"+notes; got != want {
@@ -170,7 +170,7 @@ func TestHookFileLinkedOutOfTheWorkspaceIsRefused(t *testing.T) {
 	if err := os.Symlink(victim, filepath.Join(dir, hookFileRelative)); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{approvalHook(true)}}); err == nil {
+	if err := prepareInto(t, dir, backend.Workspace{Hooks: []backend.Hook{approvalHook(true)}}); err == nil {
 		t.Fatal("the hook file was written through a link out of the workspace")
 	}
 	if got := mustRead(t, victim); got != "original" {
@@ -186,7 +186,7 @@ func TestHookFileLinkedInsideTheWorkspaceIsRefused(t *testing.T) {
 	if err := os.Symlink("../../elsewhere.json", filepath.Join(dir, hookFileRelative)); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{approvalHook(true)}}); !errors.Is(err, workspace.ErrNotRegular) {
+	if err := prepareInto(t, dir, backend.Workspace{Hooks: []backend.Hook{approvalHook(true)}}); !errors.Is(err, workspace.ErrNotRegular) {
 		t.Fatalf("err = %v, want workspace.ErrNotRegular for a link inside the workspace", err)
 	}
 	if got := mustRead(t, target); got != "original" {
@@ -199,7 +199,7 @@ func TestGrokFolderLinkedOutOfTheWorkspaceIsRefused(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, ".grok")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{approvalHook(true)}}); err == nil {
+	if err := prepareInto(t, dir, backend.Workspace{Hooks: []backend.Hook{approvalHook(true)}}); err == nil {
 		t.Fatal("the .grok folder was followed out of the workspace")
 	}
 	if _, err := os.Stat(filepath.Join(outside, "hooks", "herrscher-approve.json")); !errors.Is(err, os.ErrNotExist) {
@@ -208,7 +208,7 @@ func TestGrokFolderLinkedOutOfTheWorkspaceIsRefused(t *testing.T) {
 }
 
 func TestEmptyWorkspaceDirectoryIsRefused(t *testing.T) {
-	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{})
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), backend.Workspace{})
 	if !errors.Is(err, workspace.ErrNoDirectory) {
 		t.Fatalf("err = %v, want workspace.ErrNoDirectory", err)
 	}

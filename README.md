@@ -9,8 +9,8 @@ Authentication belongs to your `grok` install: `grok login` (browser or
 `--device-auth`), or an `XAI_API_KEY` in the environment, which `grok` uses only
 when no session token is stored.
 
-Category: backend, the model edge. Ports: `contracts.Backend` and
-`contracts.ResumeAware`. Gate: `tool`, every tool call goes through the host's
+Category: backend, the model edge. Ports: `backend.Backend` and
+`backend.ResumeAware`. Gate: `tool`, every tool call goes through the host's
 approval hook. Status: live.
 
 ## Install
@@ -65,7 +65,7 @@ does: hooks and MCP servers the repository itself ships under `.grok/` load too.
 
 Before every turn of a session that asks for approvals
 (`HERRSCHER_APPROVALS_MODE` set and not `bypass`, with `HERRSCHER_SESSION` and
-`HERRSCHER_APPROVALS_BIN`, read through `contracts.ApprovalsFromEnv`), the
+`HERRSCHER_APPROVALS_BIN`, read through `backend.ApprovalsFromEnv`), the
 backend runs `grok inspect --json` in the working directory with the turn's
 environment, reading at most 8 MiB of it, and runs the turn only when that
 listing holds a project `pre_tool_use` hook, matching `*`, not disabled, whose
@@ -227,7 +227,7 @@ the name, the context window, the reasoning efforts (lowest first) and the
 current model, which is the `Default`. It opens no session and runs no turn.
 `grok models` runs first to read the login: a signed out CLI answers with a list
 built into its release, which misses newer models, so the answer is
-`contracts.ErrSignedOut` and no model.
+`plugin.ErrSignedOut` and no model.
 Both commands share the deadline of the discovery; `grok models` took about a
 quarter of a second on a signed out CLI.
 

@@ -16,6 +16,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -40,16 +42,16 @@ func runTurnWithGrandchild(ctx context.Context, t *testing.T, spawn string) gran
 	t.Helper()
 	pidPath := grandchildPidFile(t)
 	stub := writeStubScript(t, "cat > /dev/null\n"+fmt.Sprintf(spawn, pidPath)+"\n"+turnResultLine)
-	backend, err := NewBackend(ctx, Config{Cmd: stub})
+	engine, err := NewBackend(ctx, Config{Cmd: stub})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	outcome := respondWithGuard(ctx, t, backend, "hi", respondLimit)
+	outcome := respondWithGuard(ctx, t, engine, "hi", respondLimit)
 	return grandchildRun{text: outcome.text, err: outcome.err, elapsed: outcome.elapsed, pid: readGrandchildPid(t, pidPath)}
 }
 
-func respondWithGuard(ctx context.Context, t *testing.T, backend contracts.Backend, content string, limit time.Duration) respondOutcome {
+func respondWithGuard(ctx context.Context, t *testing.T, engine backend.Backend, content string, limit time.Duration) respondOutcome {
 	t.Helper()
 	ctx, cancel := context.WithCancel(ctx)
 	finished := make(chan struct{})
@@ -65,7 +67,7 @@ func respondWithGuard(ctx context.Context, t *testing.T, backend contracts.Backe
 	start := time.Now()
 	go func() {
 		defer close(finished)
-		text, err := backend.Respond(ctx, contracts.Prompt{Content: content}, nil)
+		text, err := engine.Respond(ctx, contracts.Prompt{Content: content}, nil)
 		done <- respondOutcome{text: text, err: err, elapsed: time.Since(start)}
 	}()
 	select {
@@ -216,12 +218,12 @@ func TestRespondKillsBackgroundChildAfterOverlongLine(t *testing.T) {
 	stub := writeStubScript(t, fmt.Sprintf("cat > /dev/null\nsleep 25 &\necho $! > %s\nhead -c %d /dev/zero\nexec sleep 600", pidPath, 2*maxStreamLine))
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	backend, err := NewBackend(ctx, Config{Cmd: stub})
+	engine, err := NewBackend(ctx, Config{Cmd: stub})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	outcome := respondWithGuard(ctx, t, backend, "hi", respondLimit)
+	outcome := respondWithGuard(ctx, t, engine, "hi", respondLimit)
 	if _, ok := errors.AsType[*LineTooLongError](outcome.err); !ok {
 		t.Fatalf("err = %v, want a line too long error", outcome.err)
 	}
@@ -234,12 +236,12 @@ func TestRespondKillsBackgroundChildAfterOverlongLine(t *testing.T) {
 func TestSuccessfulTurnReturnsWhenEscapedGrandchildHoldsStdin(t *testing.T) {
 	pidPath := grandchildPidFile(t)
 	stub := writeStubScript(t, fmt.Sprintf("exec 3<&0\nsetsid sh -c 'echo $$ > %[1]s; exec sleep 25' 0<&3 &\nwhile [ ! -s %[1]s ]; do :; done\n%[2]s", pidPath, turnResultLine))
-	backend, err := NewBackend(t.Context(), Config{Cmd: stub})
+	engine, err := NewBackend(t.Context(), Config{Cmd: stub})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	outcome := respondWithGuard(t.Context(), t, backend, strings.Repeat("x", 1<<20), 10*time.Second)
+	outcome := respondWithGuard(t.Context(), t, engine, strings.Repeat("x", 1<<20), 10*time.Second)
 	if outcome.err != nil {
 		t.Fatalf("Respond error = %v, want nil", outcome.err)
 	}
@@ -260,7 +262,7 @@ func TestDiscoverDeadlineKillsWholeProcessGroup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
 	defer cancel()
 
-	_, err := discover(ctx, contracts.DiscoveryAccess{Getenv: envWith(stub)})
+	_, err := discover(ctx, plugin.DiscoveryAccess{Getenv: envWith(stub)})
 	if err == nil {
 		t.Fatal("a hanging listing returned no error")
 	}
@@ -269,8 +271,8 @@ func TestDiscoverDeadlineKillsWholeProcessGroup(t *testing.T) {
 
 func TestTurnThatKeepsPrintingAfterItsResultIsNotBlocked(t *testing.T) {
 	stub := writeStubScript(t, "cat > /dev/null\n"+turnResultLine+"\nhead -c 1048576 /dev/zero")
-	backend := newStubBackend(t, Config{Cmd: stub})
-	outcome := respondWithGuard(t.Context(), t, backend, "hi", respondLimit)
+	engine := newStubBackend(t, Config{Cmd: stub})
+	outcome := respondWithGuard(t.Context(), t, engine, "hi", respondLimit)
 	if outcome.err != nil || outcome.text != "ok" {
 		t.Fatalf("text = %q, err = %v, want the answer and no error", outcome.text, outcome.err)
 	}

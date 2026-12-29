@@ -8,9 +8,10 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+func discover(ctx context.Context, access plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 	if !access.Policy.Allows(contracts.RouteNative) {
 		return nil, nil
 	}
@@ -24,7 +25,7 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 		return nil, err
 	}
 	if signedOut {
-		return nil, contracts.ErrSignedOut
+		return nil, plugin.ErrSignedOut
 	}
 	return listAgentModels(ctx, base, env)
 }

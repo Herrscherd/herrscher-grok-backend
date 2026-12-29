@@ -4,18 +4,19 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func registeredGrokPlugin(t *testing.T) contracts.Plugin {
+func registeredGrokPlugin(t *testing.T) plugin.Plugin {
 	t.Helper()
-	plugins := contracts.Default.Plugins()
+	plugins := plugin.Default.Plugins()
 	for index := range plugins {
 		if plugins[index].Manifest.Kind == grokName {
 			return plugins[index]
 		}
 	}
 	t.Fatalf("the grok plugin is not registered")
-	return contracts.Plugin{}
+	return plugin.Plugin{}
 }
 
 func grokFixtureModels() acpModelState {
@@ -33,11 +34,11 @@ func TestGrokManifestDeclaresItsMakerAndAccess(t *testing.T) {
 }
 
 func TestGrokManifestAndCatalogPassTheContractChecks(t *testing.T) {
-	plugin := registeredGrokPlugin(t)
-	if err := contracts.ValidateManifestFacts(plugin.Manifest); err != nil {
+	declared := registeredGrokPlugin(t)
+	if err := contracts.ValidateManifestFacts(declared.Manifest); err != nil {
 		t.Fatalf("manifest refused: %v", err)
 	}
-	if err := contracts.ValidateModelTexts(plugin.Catalog, specsFromAgent(grokFixtureModels())); err != nil {
+	if err := plugin.ValidateModelTexts(declared.Catalog, specsFromAgent(grokFixtureModels())); err != nil {
 		t.Fatalf("model texts refused by the real catalog: %v", err)
 	}
 }

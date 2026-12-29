@@ -4,18 +4,19 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func grokPlugin(t *testing.T) contracts.Plugin {
+func grokPlugin(t *testing.T) plugin.Plugin {
 	t.Helper()
-	plugins := contracts.Default.Backends()
+	plugins := plugin.Default.Backends()
 	for index := range plugins {
 		if plugins[index].Manifest.Kind == grokName {
 			return plugins[index]
 		}
 	}
 	t.Fatal("the grok plugin is not registered")
-	return contracts.Plugin{}
+	return plugin.Plugin{}
 }
 
 func TestManifestDeclaresAValidGatedBackend(t *testing.T) {
@@ -26,8 +27,8 @@ func TestManifestDeclaresAValidGatedBackend(t *testing.T) {
 }
 
 func TestFactoryLeavesTheEffortToTheCLI(t *testing.T) {
-	plugin := grokPlugin(t)
-	backend, err := plugin.Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{settingEffort: " newest ", settingResume: "sess"}})
+	declared := grokPlugin(t)
+	backend, err := declared.Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{settingEffort: " newest ", settingResume: "sess"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestFactoryLeavesTheEffortToTheCLI(t *testing.T) {
 }
 
 func TestManifestDeclaresDisplayIdentity(t *testing.T) {
-	for _, p := range contracts.Default.Backends() {
+	for _, p := range plugin.Default.Backends() {
 		if p.Manifest.Kind != "grok" {
 			continue
 		}
@@ -47,5 +48,5 @@ func TestManifestDeclaresDisplayIdentity(t *testing.T) {
 		}
 		return
 	}
-	t.Fatal("grok did not self-register into contracts.Default")
+	t.Fatal("grok did not self-register into plugin.Default")
 }

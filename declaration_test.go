@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestBackendDeclarationIsValid(t *testing.T) {
@@ -77,7 +77,7 @@ func TestBackendDeclarationGuardsItsToolsUnderTheRuleNames(t *testing.T) {
 }
 
 func TestBackendDeclarationSendsItsKeysToXAI(t *testing.T) {
-	want := contracts.UpstreamDeclaration{BaseURL: "https://api.x.ai", Auth: contracts.GatewayAuthBearer, Telemetry: "x_ai"}
+	want := backend.UpstreamDeclaration{BaseURL: "https://api.x.ai", Auth: backend.GatewayAuthBearer, Telemetry: "x_ai"}
 	if got := backendDeclaration().Upstream; got != want {
 		t.Fatalf("upstream = %+v, want %+v", got, want)
 	}

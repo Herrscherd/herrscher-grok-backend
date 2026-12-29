@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const agentAnswer = `{"jsonrpc":"2.0","method":"notice","params":{}}
@@ -30,7 +31,7 @@ func discoverWith(t *testing.T, command string) ([]contracts.ModelSpec, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	return discover(ctx, contracts.DiscoveryAccess{Getenv: envWith(command)})
+	return discover(ctx, plugin.DiscoveryAccess{Getenv: envWith(command)})
 }
 
 func TestDiscoverReadsTheModelsOfTheAgent(t *testing.T) {
@@ -78,13 +79,13 @@ func TestDiscoverReportsAnAgentThatNamesNoModel(t *testing.T) {
 
 func TestDiscoverReportsASignedOutCLIInsteadOfItsBuiltInList(t *testing.T) {
 	specs, err := discoverWith(t, fakeGrok(t, signedOutList, `echo '`+agentAnswer+`'; cat > /dev/null`))
-	if !errors.Is(err, contracts.ErrSignedOut) || specs != nil {
+	if !errors.Is(err, plugin.ErrSignedOut) || specs != nil {
 		t.Fatalf("signed out = %+v, %v; want ErrSignedOut", specs, err)
 	}
 }
 
 func TestDiscoverRunsNothingUnderAGatewayOnlyHost(t *testing.T) {
-	specs, err := discover(t.Context(), contracts.DiscoveryAccess{Policy: contracts.PolicyGatewayOnly, Getenv: envWith("/nonexistent")})
+	specs, err := discover(t.Context(), plugin.DiscoveryAccess{Policy: contracts.PolicyGatewayOnly, Getenv: envWith("/nonexistent")})
 	if err != nil || specs != nil {
 		t.Fatalf("gateway only = %v, %v; want nothing without running the CLI", specs, err)
 	}
@@ -95,7 +96,7 @@ func TestDiscoverAsksTheAgentInTheEnvironmentOfTheAccount(t *testing.T) {
 	stub := fakeGrok(t, signedInListing, recordHome(record)+`
 read -r request
 printf '%s\n' '`+agentAnswer+`'`)
-	if _, err := discover(t.Context(), contracts.DiscoveryAccess{Getenv: accountEnvWith(stub)}); err != nil {
+	if _, err := discover(t.Context(), plugin.DiscoveryAccess{Getenv: accountEnvWith(stub)}); err != nil {
 		t.Fatal(err)
 	}
 	assertAccountHome(t, record)

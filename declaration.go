@@ -2,7 +2,7 @@ package grok
 
 import (
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -19,40 +19,40 @@ const (
 	loginIssuer            = "x.ai"
 )
 
-func backendDeclaration() *contracts.BackendDeclaration {
-	return &contracts.BackendDeclaration{
-		Login: contracts.LoginDeclaration{
+func backendDeclaration() *backend.Declaration {
+	return &backend.Declaration{
+		Login: backend.LoginDeclaration{
 			Command: []string{defaultCmd, "login"},
-			Form:    contracts.LoginBrowser,
+			Form:    backend.LoginBrowser,
 			Issuer:  loginIssuer,
 		},
 		Status: []string{defaultCmd, "models"},
-		Home: contracts.HomeDeclaration{
+		Home: backend.HomeDeclaration{
 			Env: envGrokHome,
 			Dir: grokDirName,
 		},
-		Gateway: contracts.GatewayEnv{
+		Gateway: backend.GatewayEnv{
 			BaseURLEnv:    envAPIBaseURL,
 			TokenEnv:      xaiKeyVariable,
 			Provider:      xaiProvider,
 			BaseURLSuffix: xaiBaseURLSuffix,
 		},
-		Usage: contracts.UsageDeclaration{
+		Usage: backend.UsageDeclaration{
 			Name:  grokUsageName,
 			Glyph: grokUsageGlyph,
 			Tone:  grokUsageTone,
 			Order: grokUsageOrder,
 		},
-		Upstream: contracts.UpstreamDeclaration{
+		Upstream: backend.UpstreamDeclaration{
 			BaseURL:   xaiBaseURL,
-			Auth:      contracts.GatewayAuthBearer,
+			Auth:      backend.GatewayAuthBearer,
 			Telemetry: xaiTelemetryName,
 		},
 		Approval:      approvalAliases(),
 		LoginStatus:   grokLoginStatus{},
 		StatusEnvDrop: []string{xaiKeyVariable, grokCodeXAIKeyVariable},
 		Workspace:     workspacePreparer{},
-		Owned: contracts.OwnedPaths{
+		Owned: backend.OwnedPaths{
 			Worktree:    []string{hookFileRelative, workspace.AgentsFile},
 			Overwritten: []string{hookFileRelative, workspace.AgentsFile},
 		},
@@ -87,5 +87,5 @@ func (grokLoginStatus) SignedIn(output []byte) (bool, error) {
 		return false, nil
 	case loginUnknown:
 	}
-	return false, contracts.ErrLoginStatusUnrecognised
+	return false, backend.ErrLoginStatusUnrecognised
 }
