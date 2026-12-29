@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -29,8 +30,8 @@ type toolCallTracker struct {
 	toolcall.Tracker
 }
 
-func (t *toolCallTracker) start(event *grokEvent, forward func(contracts.BackendEvent)) {
-	started := contracts.BackendEvent{Kind: contracts.BackendKindTool}
+func (t *toolCallTracker) start(event *grokEvent, forward func(backend.Event)) {
+	started := backend.Event{Kind: backend.KindTool}
 	if isBoundedName(event.ToolName) {
 		started.Tool = event.ToolName
 		started.Detail = toolCallSummary(event.RawInput)
@@ -44,7 +45,7 @@ func (t *toolCallTracker) start(event *grokEvent, forward func(contracts.Backend
 	}
 }
 
-func (t *toolCallTracker) update(event *grokEvent, forward func(contracts.BackendEvent)) {
+func (t *toolCallTracker) update(event *grokEvent, forward func(backend.Event)) {
 	if event.Status != statusCompleted && event.Status != statusFailed {
 		return
 	}
@@ -53,7 +54,7 @@ func (t *toolCallTracker) update(event *grokEvent, forward func(contracts.Backen
 		return
 	}
 	outcome := toolCallOutcome(event)
-	forward(contracts.BackendEvent{Kind: contracts.BackendKindToolDone, ToolCall: &contracts.ToolCall{ID: event.ToolCallID, Tool: tool, State: outcome.state, Error: outcome.reason}})
+	forward(backend.Event{Kind: backend.KindToolDone, ToolCall: &contracts.ToolCall{ID: event.ToolCallID, Tool: tool, State: outcome.state, Error: outcome.reason}})
 }
 
 func shellCommand(event *grokEvent) string {

@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-backend-kit/assets"
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 type setupShell struct {
@@ -39,14 +39,14 @@ func (s *setupSite) getJSON(_ context.Context, url string, header http.Header, _
 }
 
 func TestTheRegisteredSetupIsValid(t *testing.T) {
-	plugins := contracts.Default.Plugins()
+	plugins := plugin.Default.Plugins()
 	found := false
 	for index := range plugins {
 		if plugins[index].Manifest.Kind != grokName {
 			continue
 		}
 		found = plugins[index].Setup != nil
-		if err := contracts.ValidateSetup(&plugins[index]); err != nil {
+		if err := plugin.ValidateSetup(&plugins[index]); err != nil {
 			t.Fatalf("ValidateSetup = %v, want nil", err)
 		}
 	}
@@ -59,18 +59,18 @@ func TestTheRegisteredSetupIsValid(t *testing.T) {
 func TestSetupLoginReadsTheAccountOfTheCLI(t *testing.T) {
 	cases := map[string]struct {
 		shell setupShell
-		state contracts.SetupState
+		state plugin.SetupState
 		name  string
 	}{
-		"account":    {setupShell{reply: "You are logged in with grok.com.\n\nDefault model: grok-4.7\n"}, contracts.SetupSignedIn, "grok.com"},
-		"notice":     {setupShell{reply: "A new version is available.\n\nYou are logged in with grok.com.\n"}, contracts.SetupSignedIn, "grok.com"},
-		"signed out": {setupShell{reply: "You are not authenticated.\n"}, contracts.SetupSignedOut, ""},
-		"failed":     {setupShell{reply: "You are logged in with grok.com.\n", err: errors.New("exit status 1")}, contracts.SetupSignedOut, ""},
-		"no CLI":     {setupShell{err: &exec.Error{Name: defaultCmd, Err: exec.ErrNotFound}}, contracts.SetupCommandMissing, defaultCmd},
+		"account":    {setupShell{reply: "You are logged in with grok.com.\n\nDefault model: grok-4.7\n"}, plugin.SetupSignedIn, "grok.com"},
+		"notice":     {setupShell{reply: "A new version is available.\n\nYou are logged in with grok.com.\n"}, plugin.SetupSignedIn, "grok.com"},
+		"signed out": {setupShell{reply: "You are not authenticated.\n"}, plugin.SetupSignedOut, ""},
+		"failed":     {setupShell{reply: "You are logged in with grok.com.\n", err: errors.New("exit status 1")}, plugin.SetupSignedOut, ""},
+		"no CLI":     {setupShell{err: &exec.Error{Name: defaultCmd, Err: exec.ErrNotFound}}, plugin.SetupCommandMissing, defaultCmd},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			got := checkSetupLogin(t.Context(), contracts.SetupProbe{Command: tc.shell.command})
+			got := checkSetupLogin(t.Context(), plugin.SetupProbe{Command: tc.shell.command})
 			if got.State != tc.state || got.Name != tc.name {
 				t.Fatalf("check = %+v, want state %d and name %q", got, tc.state, tc.name)
 			}
@@ -84,25 +84,25 @@ func TestSetupKeyIsCheckedAgainstTheAPI(t *testing.T) {
 		site    setupSite
 		key     string
 		login   string
-		state   contracts.SetupState
+		state   plugin.SetupState
 		message string
 		err     error
 	}{
-		"accepted":               {site: setupSite{status: http.StatusOK}, key: "xai-good", login: signedOut, state: contracts.SetupKeyAccepted},
+		"accepted":               {site: setupSite{status: http.StatusOK}, key: "xai-good", login: signedOut, state: plugin.SetupKeyAccepted},
 		"shadowed by the login":  {site: setupSite{status: http.StatusOK}, key: "xai-good", login: signedIn, message: "grok.setup.key_shadowed"},
-		"refused":                {site: setupSite{status: http.StatusUnauthorized}, key: "xai-bad", state: contracts.SetupKeyRefused},
-		"refused as a bad query": {site: setupSite{status: http.StatusBadRequest}, key: "xai-bad", state: contracts.SetupKeyRefused},
-		"outage":                 {site: setupSite{status: http.StatusBadGateway}, key: "xai-good", err: contracts.ErrSetupStatus},
-		"empty":                  {key: " ", state: contracts.SetupKeyEmpty},
+		"refused":                {site: setupSite{status: http.StatusUnauthorized}, key: "xai-bad", state: plugin.SetupKeyRefused},
+		"refused as a bad query": {site: setupSite{status: http.StatusBadRequest}, key: "xai-bad", state: plugin.SetupKeyRefused},
+		"outage":                 {site: setupSite{status: http.StatusBadGateway}, key: "xai-good", err: plugin.ErrSetupStatus},
+		"empty":                  {key: " ", state: plugin.SetupKeyEmpty},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			shell := setupShell{reply: tc.login}
-			got := checkSetupKey(t.Context(), contracts.SetupProbe{Values: map[string]string{setupFieldKey: tc.key}, GetJSON: tc.site.getJSON, Command: shell.command})
+			got := checkSetupKey(t.Context(), plugin.SetupProbe{Values: map[string]string{setupFieldKey: tc.key}, GetJSON: tc.site.getJSON, Command: shell.command})
 			if got.State != tc.state || got.Message.Key != tc.message || !errors.Is(got.Err, tc.err) {
 				t.Fatalf("check = %+v, want state %d, message %q, err %v", got, tc.state, tc.message, tc.err)
 			}
-			if tc.state != contracts.SetupKeyEmpty && (tc.site.url != "https://api.x.ai/v1/api-key" || tc.site.header.Get("Authorization") != "Bearer "+tc.key) {
+			if tc.state != plugin.SetupKeyEmpty && (tc.site.url != "https://api.x.ai/v1/api-key" || tc.site.header.Get("Authorization") != "Bearer "+tc.key) {
 				t.Fatalf("asked %s with %v", tc.site.url, tc.site.header)
 			}
 		})

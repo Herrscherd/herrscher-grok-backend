@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func writeStubScript(t *testing.T, body string) string {
@@ -34,29 +35,29 @@ func replayStub(t *testing.T, fixture, exitCode string) string {
 type recordedTurn struct {
 	text   string
 	err    error
-	events []contracts.BackendEvent
+	events []backend.Event
 }
 
-func respond(t *testing.T, backend contracts.Backend, content string) recordedTurn {
+func respond(t *testing.T, engine backend.Backend, content string) recordedTurn {
 	t.Helper()
 	var turn recordedTurn
-	turn.text, turn.err = backend.Respond(t.Context(), contracts.Prompt{Content: content}, func(event contracts.BackendEvent) {
+	turn.text, turn.err = engine.Respond(t.Context(), contracts.Prompt{Content: content}, func(event backend.Event) {
 		turn.events = append(turn.events, event)
 	})
 	return turn
 }
 
-func newStubBackend(t *testing.T, config Config) contracts.Backend {
+func newStubBackend(t *testing.T, config Config) backend.Backend {
 	t.Helper()
-	backend, err := NewBackend(t.Context(), config)
+	engine, err := NewBackend(t.Context(), config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return backend
+	return engine
 }
 
-func eventsOfKind(events []contracts.BackendEvent, kind string) []contracts.BackendEvent {
-	var kept []contracts.BackendEvent
+func eventsOfKind(events []backend.Event, kind string) []backend.Event {
+	var kept []backend.Event
 	for index := range events {
 		if events[index].Kind == kind {
 			kept = append(kept, events[index])
@@ -65,18 +66,18 @@ func eventsOfKind(events []contracts.BackendEvent, kind string) []contracts.Back
 	return kept
 }
 
-func resumeToken(t *testing.T, backend contracts.Backend) string {
+func resumeToken(t *testing.T, engine backend.Backend) string {
 	t.Helper()
-	aware, isAware := backend.(contracts.ResumeAware)
+	aware, isAware := engine.(backend.ResumeAware)
 	if !isAware {
-		t.Fatalf("backend %T does not resume", backend)
+		t.Fatalf("backend %T does not resume", engine)
 	}
 	return aware.ResumeToken()
 }
 
 func TestRespondReplaysACapturedToolTurn(t *testing.T) {
-	backend := newStubBackend(t, Config{Cmd: replayStub(t, "tools_turn.jsonl", "0")})
-	turn := respond(t, backend, "read a.txt")
+	engine := newStubBackend(t, Config{Cmd: replayStub(t, "tools_turn.jsonl", "0")})
+	turn := respond(t, engine, "read a.txt")
 	if turn.err != nil {
 		t.Fatal(turn.err)
 	}
@@ -96,12 +97,12 @@ func TestRespondReplaysACapturedToolTurn(t *testing.T) {
 	}
 	assertCapturedToolCalls(t, turn.events)
 	assertCapturedSpend(t, turn.events)
-	if token := resumeToken(t, backend); token != "01a2174f-7cd0-7362-8d49-067a0220bd35" {
+	if token := resumeToken(t, engine); token != "01a2174f-7cd0-7362-8d49-067a0220bd35" {
 		t.Fatalf("resume token = %q, want the end event's session id", token)
 	}
 }
 
-func assertCapturedToolCalls(t *testing.T, events []contracts.BackendEvent) {
+func assertCapturedToolCalls(t *testing.T, events []backend.Event) {
 	t.Helper()
 	var calls []contracts.ToolCall
 	for index := range events {
@@ -127,7 +128,7 @@ func assertCapturedToolCalls(t *testing.T, events []contracts.BackendEvent) {
 	}
 }
 
-func assertCapturedSpend(t *testing.T, events []contracts.BackendEvent) {
+func assertCapturedSpend(t *testing.T, events []backend.Event) {
 	t.Helper()
 	if usages := eventsOfKind(events, backendKindUsage); len(usages) != 3 || usages[0].InTokens != 19536 || usages[0].CacheRead != 7040 {
 		t.Fatalf("usage events = %+v, want the three captured responses", usages)
@@ -153,8 +154,8 @@ cat > '`+record+`.stdin'
 env > '`+record+`.env'
 printf '{"type":"end","stopReason":"end_turn","sessionId":"next"}\n'`)
 	t.Setenv("GROK_FOLDER_TRUST", "1")
-	backend := newStubBackend(t, Config{Cmd: stub, Model: "grok-4.7", Effort: "xhigh", ResumeID: "earlier", Env: map[string]string{"GROK_HOME": "/profile/home"}})
-	turn := respond(t, backend, "secret prompt")
+	engine := newStubBackend(t, Config{Cmd: stub, Model: "grok-4.7", Effort: "xhigh", ResumeID: "earlier", Env: map[string]string{"GROK_HOME": "/profile/home"}})
+	turn := respond(t, engine, "secret prompt")
 	if turn.err != nil {
 		t.Fatal(turn.err)
 	}
@@ -173,7 +174,7 @@ printf '{"type":"end","stopReason":"end_turn","sessionId":"next"}\n'`)
 	if !slices.Contains(env, "GROK_HOME=/profile/home") {
 		t.Fatal("the session env of the host does not reach the child")
 	}
-	if token := resumeToken(t, backend); token != "next" {
+	if token := resumeToken(t, engine); token != "next" {
 		t.Fatalf("resume token = %q, want next", token)
 	}
 }
@@ -216,16 +217,16 @@ for arg in "$@"; do
 	if [ "$arg" = --resume ]; then cat '`+missing+`'; exit 1; fi
 done
 printf '{"type":"text","data":"fresh"}\n{"type":"end","stopReason":"end_turn","sessionId":"new-session"}\n'`)
-	backend := newStubBackend(t, Config{Cmd: stub, ResumeID: "00000000-0000-0000-0000-000000000000"})
-	turn := respond(t, backend, "hi")
+	engine := newStubBackend(t, Config{Cmd: stub, ResumeID: "00000000-0000-0000-0000-000000000000"})
+	turn := respond(t, engine, "hi")
 	if turn.err != nil || turn.text != "fresh" {
 		t.Fatalf("Respond = %q, %v; want the fresh turn's reply", turn.text, turn.err)
 	}
-	notices := eventsOfKind(turn.events, contracts.BackendKindNotice)
+	notices := eventsOfKind(turn.events, backend.KindNotice)
 	if len(notices) != 1 || notices[0].Notice.Code != contracts.CodeResumeLost {
 		t.Fatalf("notices = %+v, want one resume lost notice", notices)
 	}
-	if token := resumeToken(t, backend); token != "new-session" {
+	if token := resumeToken(t, engine); token != "new-session" {
 		t.Fatalf("resume token = %q, want the fresh session", token)
 	}
 }
@@ -234,16 +235,16 @@ func TestRespondKeepsTheSessionWhenAResumedTurnFailsForAnotherReason(t *testing.
 	stub := writeStubScript(t, `cat > /dev/null
 printf '%s\n' '{"type":"error","message":"Not signed in. To authenticate without a browser, run grok login --device-code"}'
 exit 1`)
-	backend := newStubBackend(t, Config{Cmd: stub, ResumeID: "kept"})
-	turn := respond(t, backend, "hi")
+	engine := newStubBackend(t, Config{Cmd: stub, ResumeID: "kept"})
+	turn := respond(t, engine, "hi")
 	failed, isFailed := errors.AsType[*TurnFailedError](turn.err)
 	if !isFailed || !strings.HasPrefix(failed.Message, "Not signed in") {
 		t.Fatalf("err = %v, want the error event as a failed turn", turn.err)
 	}
-	if len(eventsOfKind(turn.events, contracts.BackendKindNotice)) != 0 {
+	if len(eventsOfKind(turn.events, backend.KindNotice)) != 0 {
 		t.Fatal("a turn refused for its login announced a lost session")
 	}
-	if token := resumeToken(t, backend); token != "kept" {
+	if token := resumeToken(t, engine); token != "kept" {
 		t.Fatalf("resume token = %q, want it kept", token)
 	}
 }
@@ -359,9 +360,9 @@ func hostErrorsOf(t *testing.T, config Config) string {
 	}
 	hostStderr := os.Stderr
 	os.Stderr = shown
-	backend := newStubBackend(t, config)
+	engine := newStubBackend(t, config)
 	os.Stderr = hostStderr
-	turn := respond(t, backend, "hi")
+	turn := respond(t, engine, "hi")
 	if err := errors.Join(turn.err, shown.Close()); err != nil {
 		t.Fatal(err)
 	}

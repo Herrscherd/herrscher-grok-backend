@@ -9,12 +9,13 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-func readTurnEvents(t *testing.T, lines ...string) ([]contracts.BackendEvent, turnResult) {
+func readTurnEvents(t *testing.T, lines ...string) ([]backend.Event, turnResult) {
 	t.Helper()
-	var events []contracts.BackendEvent
-	turn, err := readTurn(bufio.NewReader(strings.NewReader(strings.Join(lines, "\n")+"\n")), func(event contracts.BackendEvent) {
+	var events []backend.Event
+	turn, err := readTurn(bufio.NewReader(strings.NewReader(strings.Join(lines, "\n")+"\n")), func(event backend.Event) {
 		events = append(events, event)
 	})
 	if err != nil {
@@ -23,9 +24,9 @@ func readTurnEvents(t *testing.T, lines ...string) ([]contracts.BackendEvent, tu
 	return events, turn
 }
 
-func finishedCalls(events []contracts.BackendEvent) []contracts.ToolCall {
+func finishedCalls(events []backend.Event) []contracts.ToolCall {
 	var calls []contracts.ToolCall
-	done := eventsOfKind(events, contracts.BackendKindToolDone)
+	done := eventsOfKind(events, backend.KindToolDone)
 	for index := range done {
 		calls = append(calls, *done[index].ToolCall)
 	}
@@ -116,7 +117,7 @@ func TestAToolCallFinishesOnceAndOnlyWhenStarted(t *testing.T) {
 	if calls := finishedCalls(events); len(calls) != 1 {
 		t.Fatalf("finished calls = %+v, want one", calls)
 	}
-	starts := eventsOfKind(events, contracts.BackendKindTool)
+	starts := eventsOfKind(events, backend.KindTool)
 	if len(starts) != 2 || starts[1].ToolCall != nil || starts[1].Tool != "read_file" {
 		t.Fatalf("starts = %+v, want the repeated id shown as a plain tool event", starts)
 	}
@@ -137,7 +138,7 @@ func TestOpenToolCallsAreBounded(t *testing.T) {
 	}
 	lines = append(lines, endLine)
 	events, _ := readTurnEvents(t, lines...)
-	starts := eventsOfKind(events, contracts.BackendKindTool)
+	starts := eventsOfKind(events, backend.KindTool)
 	if starts[toolcall.MaxOpen-1].ToolCall == nil || starts[toolcall.MaxOpen].ToolCall != nil {
 		t.Fatal("the call past the open bound was followed, or one under it was not")
 	}
@@ -145,7 +146,7 @@ func TestOpenToolCallsAreBounded(t *testing.T) {
 
 func TestToolSummaryIsTheFirstLineOfItsKey(t *testing.T) {
 	events, _ := readTurnEvents(t, startLine("c", "run_terminal_command", `{"description":"ignored","command":"\ncat <<EOF\nbody\nEOF"}`), endLine)
-	if started := eventsOfKind(events, contracts.BackendKindTool); started[0].Detail != "cat <<EOF" {
+	if started := eventsOfKind(events, backend.KindTool); started[0].Detail != "cat <<EOF" {
 		t.Fatalf("detail = %q, want the first line of the command", started[0].Detail)
 	}
 }
@@ -153,7 +154,7 @@ func TestToolSummaryIsTheFirstLineOfItsKey(t *testing.T) {
 func TestShellStartCarriesItsWholeMultilineCommand(t *testing.T) {
 	const command = "set -e\ngo test ./...\ngo vet ./..."
 	events, _ := readTurnEvents(t, startLine("c", "run_terminal_command", `{"description":"ignored","command":"set -e\ngo test ./...\ngo vet ./..."}`), endLine)
-	started := eventsOfKind(events, contracts.BackendKindTool)
+	started := eventsOfKind(events, backend.KindTool)
 	if len(started) != 1 || started[0].ToolCall == nil {
 		t.Fatalf("starts = %+v, want one started call", started)
 	}
@@ -164,7 +165,7 @@ func TestShellStartCarriesItsWholeMultilineCommand(t *testing.T) {
 
 func TestNonShellStartCarriesNoCommand(t *testing.T) {
 	events, _ := readTurnEvents(t, startLine("c", "read_file", `{"path":"a.go","command":"rm -rf /"}`), endLine)
-	started := eventsOfKind(events, contracts.BackendKindTool)
+	started := eventsOfKind(events, backend.KindTool)
 	if len(started) != 1 || started[0].ToolCall == nil {
 		t.Fatalf("starts = %+v, want one started call", started)
 	}
@@ -175,7 +176,7 @@ func TestNonShellStartCarriesNoCommand(t *testing.T) {
 
 func TestShellStartWithNonTextCommandKeepsTheCall(t *testing.T) {
 	events, _ := readTurnEvents(t, startLine("c", "run_terminal_command", `{"command":42}`), endLine)
-	started := eventsOfKind(events, contracts.BackendKindTool)
+	started := eventsOfKind(events, backend.KindTool)
 	if len(started) != 1 || started[0].ToolCall == nil {
 		t.Fatalf("starts = %+v, want one started call", started)
 	}
@@ -186,7 +187,7 @@ func TestShellStartWithNonTextCommandKeepsTheCall(t *testing.T) {
 
 func TestShellFinishCarriesNoCommand(t *testing.T) {
 	events, _ := readTurnEvents(t, startLine("c", "run_terminal_command", `{"command":"go test ./..."}`), `{"type":"tool_call_update","toolCallId":"c","status":"completed"}`, endLine)
-	done := eventsOfKind(events, contracts.BackendKindToolDone)
+	done := eventsOfKind(events, backend.KindToolDone)
 	if len(done) != 1 || done[0].ToolCall == nil {
 		t.Fatalf("finishes = %+v, want one finished call", done)
 	}

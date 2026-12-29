@@ -8,7 +8,8 @@ import (
 	"os/exec"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -22,32 +23,32 @@ var errSetupSignedOut = errors.New("grok is not signed in")
 //go:embed setup
 var setupFiles embed.FS
 
-func setupDeclaration() *contracts.SetupDeclaration {
-	return &contracts.SetupDeclaration{
+func setupDeclaration() *plugin.SetupDeclaration {
+	return &plugin.SetupDeclaration{
 		Module: "github.com/Herrscherd/herrscher-grok-backend",
 		About:  setupKeyPrefix + "about",
 		Order:  setupOrder,
 		Trial:  func(prompt string) []string { return []string{defaultCmd, "-p", prompt, "--no-auto-update"} },
-		Screen: &contracts.SetupScreen{
+		Screen: &plugin.SetupScreen{
 			Title: setupKeyPrefix + "question",
-			Modes: []contracts.SetupMode{
+			Modes: []plugin.SetupMode{
 				{
-					Form:  contracts.LoginBrowser,
+					Form:  backend.LoginBrowser,
 					Label: setupKeyPrefix + "account",
 					Hint:  setupKeyPrefix + "account_hint",
-					Check: contracts.SetupCheck{Run: checkSetupLogin},
+					Check: plugin.SetupCheck{Run: checkSetupLogin},
 				},
 				{
-					Form:   contracts.LoginKey,
-					Fields: []contracts.SetupField{{Key: setupFieldKey, Env: xaiKeyVariable, Hint: setupKeyPrefix + "key_hint", Secret: true, Required: true}},
-					Check:  contracts.SetupCheck{Reads: []string{setupFieldKey}, Run: checkSetupKey},
+					Form:   backend.LoginKey,
+					Fields: []plugin.SetupField{{Key: setupFieldKey, Env: xaiKeyVariable, Hint: setupKeyPrefix + "key_hint", Secret: true, Required: true}},
+					Check:  plugin.SetupCheck{Reads: []string{setupFieldKey}, Run: checkSetupKey},
 				},
 			},
 		},
 	}
 }
 
-func setupAccount(ctx context.Context, probe contracts.SetupProbe) (string, error) {
+func setupAccount(ctx context.Context, probe plugin.SetupProbe) (string, error) {
 	out, err := probe.Command(ctx, "", defaultCmd, "models")
 	if err != nil {
 		return "", err
@@ -60,33 +61,33 @@ func setupAccount(ctx context.Context, probe contracts.SetupProbe) (string, erro
 	return "", errSetupSignedOut
 }
 
-func checkSetupLogin(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {
+func checkSetupLogin(ctx context.Context, probe plugin.SetupProbe) plugin.SetupResult {
 	account, err := setupAccount(ctx, probe)
 	switch {
 	case errors.Is(err, exec.ErrNotFound):
-		return contracts.SetupResult{State: contracts.SetupCommandMissing, Name: defaultCmd}
+		return plugin.SetupResult{State: plugin.SetupCommandMissing, Name: defaultCmd}
 	case err != nil:
-		return contracts.SetupResult{State: contracts.SetupSignedOut}
+		return plugin.SetupResult{State: plugin.SetupSignedOut}
 	}
-	return contracts.SetupResult{State: contracts.SetupSignedIn, Name: account}
+	return plugin.SetupResult{State: plugin.SetupSignedIn, Name: account}
 }
 
-func checkSetupKey(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {
+func checkSetupKey(ctx context.Context, probe plugin.SetupProbe) plugin.SetupResult {
 	key := probe.Values[setupFieldKey]
 	if strings.TrimSpace(key) == "" {
-		return contracts.SetupResult{State: contracts.SetupKeyEmpty}
+		return plugin.SetupResult{State: plugin.SetupKeyEmpty}
 	}
 	status, err := probe.GetJSON(ctx, xaiBaseURL+"/v1/api-key", http.Header{"Authorization": {"Bearer " + key}}, nil)
 	switch {
 	case err != nil:
-		return contracts.SetupResult{Err: err}
+		return plugin.SetupResult{Err: err}
 	case status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusBadRequest:
-		return contracts.SetupResult{State: contracts.SetupKeyRefused}
+		return plugin.SetupResult{State: plugin.SetupKeyRefused}
 	case status != http.StatusOK:
-		return contracts.SetupResult{Err: contracts.ErrSetupStatus}
+		return plugin.SetupResult{Err: plugin.ErrSetupStatus}
 	}
 	if _, err := setupAccount(ctx, probe); err == nil {
-		return contracts.SetupResult{Message: contracts.SetupMessage{Key: setupKeyPrefix + "key_shadowed"}}
+		return plugin.SetupResult{Message: plugin.SetupMessage{Key: setupKeyPrefix + "key_shadowed"}}
 	}
-	return contracts.SetupResult{State: contracts.SetupKeyAccepted}
+	return plugin.SetupResult{State: plugin.SetupKeyAccepted}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	"github.com/Herrscherd/herrscher-backend-kit/prompt"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 // Config configures a Grok Build backend.
@@ -37,7 +38,7 @@ const (
 
 // NewBackend builds a configured Grok Build backend. Config.Cmd is split on
 // spaces, and an empty Cmd runs grok. It does not start Grok.
-func NewBackend(_ context.Context, config Config) (contracts.Backend, error) {
+func NewBackend(_ context.Context, config Config) (backend.Backend, error) {
 	gate, gated := approvalGateFrom(os.Getenv)
 	return &streamResponder{
 		gate:    gate,
@@ -73,27 +74,27 @@ type streamResponder struct {
 	session string
 }
 
-var _ contracts.ResumeAware = (*streamResponder)(nil)
+var _ backend.ResumeAware = (*streamResponder)(nil)
 
-func (r *streamResponder) Respond(ctx context.Context, message contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (r *streamResponder) Respond(ctx context.Context, message contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	r.turns.Lock()
 	defer r.turns.Unlock()
 	resume := r.ResumeToken()
 	turn, err := r.runTurn(ctx, message, resume, onEvent)
 	if resume != "" && turn.isResumeRefused() {
 		r.dropSession(resume)
-		emit(onEvent, contracts.BackendEvent{Kind: contracts.BackendKindNotice, Notice: &contracts.Notice{Code: contracts.CodeResumeLost}})
+		emit(onEvent, backend.Event{Kind: backend.KindNotice, Notice: &contracts.Notice{Code: contracts.CodeResumeLost}})
 		turn, err = r.runTurn(ctx, message, "", onEvent)
 	}
 	r.setSession(turn.SessionID)
 	return turn.Text, err
 }
 
-func (r *streamResponder) runTurn(ctx context.Context, message contracts.Prompt, resume string, onEvent func(contracts.BackendEvent)) (turnResult, error) {
+func (r *streamResponder) runTurn(ctx context.Context, message contracts.Prompt, resume string, onEvent func(backend.Event)) (turnResult, error) {
 	command := child.Command{
 		Argv: turnArgv(r.base, turnFlags{model: r.model, effort: r.effort, resume: resume}),
 		Dir:  r.dir,
-		Env:  childEnv(contracts.MergeEnv(os.Environ(), r.env)),
+		Env:  childEnv(backend.MergeEnv(os.Environ(), r.env)),
 	}
 	if r.gated {
 		if err := r.gate.check(ctx, r.base, command); err != nil {
@@ -178,7 +179,7 @@ func turnInput(message contracts.Prompt) string {
 }
 
 func childEnv(parent []string) []string {
-	return contracts.MergeEnv(parent, map[string]string{envFolderTrust: folderTrustOff})
+	return backend.MergeEnv(parent, map[string]string{envFolderTrust: folderTrustOff})
 }
 
 type turnFlags struct {
@@ -202,7 +203,7 @@ func turnArgv(base []string, flags turnFlags) []string {
 	return argv
 }
 
-func emit(onEvent func(contracts.BackendEvent), event contracts.BackendEvent) {
+func emit(onEvent func(backend.Event), event backend.Event) {
 	if onEvent != nil {
 		onEvent(event)
 	}

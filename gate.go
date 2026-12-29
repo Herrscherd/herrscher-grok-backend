@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -113,7 +113,7 @@ type approvalGate struct {
 }
 
 func approvalGateFrom(getenv func(string) string) (approvalGate, bool) {
-	gate := contracts.ApprovalsFromEnv(getenv)
+	gate := backend.ApprovalsFromEnv(getenv)
 	return approvalGate{bin: gate.Bin}, gate.Gated
 }
 

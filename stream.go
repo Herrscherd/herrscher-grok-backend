@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -136,7 +137,7 @@ func (t turnResult) isResumeRefused() bool {
 }
 
 type turnState struct {
-	onEvent    func(contracts.BackendEvent)
+	onEvent    func(backend.Event)
 	forwarded  bool
 	unparsable int
 	text       []byte
@@ -145,12 +146,12 @@ type turnState struct {
 	tools      toolCallTracker
 }
 
-func (s *turnState) forward(event contracts.BackendEvent) {
+func (s *turnState) forward(event backend.Event) {
 	s.forwarded = true
 	emit(s.onEvent, event)
 }
 
-func readTurn(reader *bufio.Reader, onEvent func(contracts.BackendEvent)) (turnResult, error) {
+func readTurn(reader *bufio.Reader, onEvent func(backend.Event)) (turnResult, error) {
 	state := &turnState{onEvent: onEvent}
 	for {
 		line, err := child.ReadLine(reader, maxStreamLine)
@@ -213,7 +214,7 @@ func (s *turnState) apply(event *grokEvent) (lineOutcome, error) {
 	case eventToolEdit:
 		s.tools.update(event, s.forward)
 	case eventPlan:
-		s.forward(contracts.BackendEvent{Kind: backendKindTodos, Todos: todoItems(event.Entries)})
+		s.forward(backend.Event{Kind: backendKindTodos, Todos: todoItems(event.Entries)})
 	case eventUsage:
 		s.emitUsage(event.Usage)
 	case eventEnd:
@@ -245,7 +246,7 @@ func (s *turnState) flushText() error {
 		return &ReplyTooLongError{Limit: maxReplyBytes}
 	}
 	s.reply = append(s.reply, block...)
-	s.forward(contracts.BackendEvent{Kind: backendKindText, Detail: block})
+	s.forward(backend.Event{Kind: backendKindText, Detail: block})
 	return nil
 }
 
@@ -260,7 +261,7 @@ func (s *turnState) flushThought() {
 	block := string(s.thought)
 	s.thought = s.thought[:0]
 	if strings.TrimSpace(block) != "" {
-		s.forward(contracts.BackendEvent{Kind: backendKindThinking, Detail: block})
+		s.forward(backend.Event{Kind: backendKindThinking, Detail: block})
 	}
 }
 
@@ -275,7 +276,7 @@ func (s *turnState) emitUsage(usage tokenUsage) {
 	if usage.isEmpty() {
 		return
 	}
-	s.forward(contracts.BackendEvent{
+	s.forward(backend.Event{
 		Kind:        backendKindUsage,
 		InTokens:    usage.InputTokens,
 		OutTokens:   usage.OutputTokens,
@@ -291,7 +292,7 @@ func (s *turnState) finish(event *grokEvent) turnResult {
 	if isError {
 		turn.Failure = &TurnFailedError{StopReason: cmp.Or(event.StopReason, "unknown"), Message: errorText(event.Error)}
 	}
-	s.forward(contracts.BackendEvent{
+	s.forward(backend.Event{
 		Kind:        backendKindResult,
 		IsError:     isError,
 		Cost:        event.TotalCostUSD,

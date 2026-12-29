@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const gatedBin = "/opt/it's/herrscher"
@@ -41,9 +41,9 @@ printf '{"type":"end","stopReason":"end_turn","sessionId":"s"}\n'`)
 
 func gateEnv(t *testing.T, mode string) {
 	t.Helper()
-	t.Setenv(contracts.EnvApprovalsMode, mode)
-	t.Setenv(contracts.EnvApprovalsSession, "gated")
-	t.Setenv(contracts.EnvApprovalsBin, gatedBin)
+	t.Setenv(backend.EnvApprovalsMode, mode)
+	t.Setenv(backend.EnvApprovalsSession, "gated")
+	t.Setenv(backend.EnvApprovalsBin, gatedBin)
 }
 
 func projectHook(t *testing.T, target string, disabled bool) string {
